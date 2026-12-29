@@ -4,10 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  Activity,
-  AlertCircle,
   Check,
-  CheckCircle2,
   Code2,
   Copy,
   Eye,
@@ -17,7 +14,6 @@ import {
   Play,
   Plus,
   RefreshCw,
-  ShieldCheck,
   Terminal,
   Trash2,
 } from "lucide-react";
@@ -33,7 +29,7 @@ const PLAYGROUND_KEY_STORAGE = "kreativesearch.playground_key";
 
 const ENDPOINTS: Record<
   EndpointKey,
-  { method: "GET" | "POST"; path: string; scope: ApiScope; title: string; description: string }
+  { method: "GET" | "POST"; path: string; scope: ApiScope; title: string; description: string; params: string }
 > = {
   search: {
     method: "GET",
@@ -41,6 +37,7 @@ const ENDPOINTS: Record<
     scope: "search",
     title: "Web Search",
     description: "Cache-first web search. Returns cache_status, latency_ms, remaining_quota and ranked results.",
+    params: "q · limit (1–10)",
   },
   suggest: {
     method: "GET",
@@ -48,6 +45,7 @@ const ENDPOINTS: Record<
     scope: "suggest",
     title: "Suggest",
     description: "Instant autocomplete suggestions from search_cache queries and indexed page titles.",
+    params: "q (prefix)",
   },
   extract: {
     method: "POST",
@@ -55,6 +53,7 @@ const ENDPOINTS: Record<
     scope: "extract",
     title: "Extract",
     description: "Clean markdown extraction. Checks indexed_pages cache first, then scrapes with Firecrawl.",
+    params: 'body { "url" }',
   },
 };
 
@@ -114,9 +113,13 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
           window.setTimeout(() => setCopied(false), 1600);
         }
       }}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:text-accent"
+      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-2 py-1 font-mono text-[11px] text-muted transition-colors hover:border-zinc-300 hover:text-ink"
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? (
+        <Check className="h-3 w-3 text-emerald-600" strokeWidth={1.75} />
+      ) : (
+        <Copy className="h-3 w-3" strokeWidth={1.75} />
+      )}
       {copied ? "Copied" : label}
     </button>
   );
@@ -129,6 +132,7 @@ function buildEndpointUrl(origin: string, endpoint: EndpointKey, query: string, 
   if (endpoint === "suggest") {
     return `${origin}/api/v1/suggest?q=${encodeURIComponent(query)}`;
   }
+  void url;
   return `${origin}/api/v1/extract`;
 }
 
@@ -142,7 +146,6 @@ function buildSnippets(
 ): Record<CodeLang, string> {
   const key = apiKey.trim() || "ks_live_YOUR_API_KEY";
   const url = buildEndpointUrl(origin, endpoint, query, limit, extractUrl);
-  const method = ENDPOINTS[endpoint].method;
 
   if (endpoint === "search" || endpoint === "suggest") {
     return {
@@ -167,7 +170,6 @@ print(data)`,
     };
   }
 
-  const body = JSON.stringify({ url: extractUrl }, null, 2);
   return {
     curl: `curl -s -X POST "${url}" \\\n  -H "Authorization: Bearer ${key}" \\\n  -H "Content-Type: application/json" \\\n  -d '${JSON.stringify({ url: extractUrl })}'`,
     typescript: `const res = await fetch("${url}", {
@@ -199,26 +201,74 @@ print(data)`,
 
 function QuotaBar({ used, limit }: { used: number; limit: number }) {
   const pct = limit > 0 ? Math.min(100, Math.round((used / limit) * 100)) : 0;
-  const tone = pct >= 90 ? "bg-red-500" : pct >= 70 ? "bg-amber-500" : "bg-accent";
+  const tone = pct >= 90 ? "bg-red-500" : "bg-ink";
   return (
-    <div>
-      <div className="mb-1.5 flex items-center justify-between text-xs">
-        <span className="font-medium text-slate-500">
-          Daily quota:{" "}
-          <span className="font-semibold tabular-nums text-ink">
-            {used} / {limit}
-          </span>
+    <div className="w-full max-w-xs">
+      <div className="mb-1.5 flex items-baseline justify-between gap-3 font-mono text-[12px] tabular-nums">
+        <span className="text-muted">
+          <span className="text-ink">{used}</span> / {limit} today
         </span>
-        <span className="tabular-nums text-slate-400">{pct}%</span>
+        <span className="text-muted">{pct}%</span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100">
+      <div className="h-1 w-full overflow-hidden rounded-full bg-zinc-100">
         <motion.div
           initial={{ width: 0 }}
           animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
+          transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
           className={`h-full rounded-full ${tone}`}
         />
       </div>
+    </div>
+  );
+}
+
+function MethodTag({ method }: { method: "GET" | "POST" }) {
+  return method === "GET" ? (
+    <span className="inline-flex w-11 justify-center rounded-md border border-line bg-paper px-1.5 py-0.5 font-mono text-[10px] font-medium leading-4 text-ink">
+      GET
+    </span>
+  ) : (
+    <span className="inline-flex w-11 justify-center rounded-md bg-ink px-1.5 py-0.5 font-mono text-[10px] font-medium leading-4 text-white">
+      POST
+    </span>
+  );
+}
+
+function UnderlineTabs<T extends string>({
+  id,
+  options,
+  value,
+  onChange,
+}: {
+  id: string;
+  options: Array<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div className="flex gap-5 border-b border-line">
+      {options.map((option) => {
+        const active = option.value === value;
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => onChange(option.value)}
+            className={`relative -mb-px pb-2.5 text-sm font-medium transition-colors ${
+              active ? "text-ink" : "text-muted hover:text-ink"
+            }`}
+          >
+            {option.label}
+            {active && (
+              <motion.span
+                layoutId={`tab-underline-${id}`}
+                className="absolute inset-x-0 -bottom-px h-px bg-ink"
+                transition={{ type: "spring", stiffness: 520, damping: 40 }}
+              />
+            )}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -368,7 +418,13 @@ export default function ApiPortalPage() {
   const runPlayground = async () => {
     setRunning(true);
     const method = ENDPOINTS[endpoint].method;
-    const requestUrl = buildEndpointUrl(origin, endpoint, endpoint === "suggest" ? suggestQuery : searchQuery, searchLimit, extractUrl);
+    const requestUrl = buildEndpointUrl(
+      origin,
+      endpoint,
+      endpoint === "suggest" ? suggestQuery : searchQuery,
+      searchLimit,
+      extractUrl
+    );
     const started = performance.now();
     try {
       const headers: HeadersInit = { Authorization: `Bearer ${apiKey.trim()}` };
@@ -431,52 +487,72 @@ export default function ApiPortalPage() {
     [origin, endpoint, searchQuery, suggestQuery, searchLimit, extractUrl, apiKey]
   );
 
-  const activeKeys = keys.filter((key) => key.is_active);
+  const requestPreview = buildEndpointUrl(
+    origin,
+    endpoint,
+    endpoint === "suggest" ? suggestQuery : searchQuery,
+    searchLimit,
+    extractUrl
+  );
+
+  const statusDot = !result
+    ? ""
+    : result.status === 0
+    ? "bg-red-500"
+    : result.ok
+    ? "bg-emerald-500"
+    : result.status >= 500
+    ? "bg-red-500"
+    : "bg-amber-500";
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">Developer API</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
-            Create keys, test the three public endpoints live, and copy production-ready code. Every request
-            uses SHA-256 key lookup, daily quota enforcement, and a 15 req/min burst limiter.
-          </p>
+    <div className="space-y-10">
+      <header>
+        <h1 className="text-2xl font-semibold tracking-tightest text-ink">Developer API</h1>
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted">
+          Create keys, test the three public endpoints live, and copy production-ready code. Every request uses
+          SHA-256 key lookup, daily quota enforcement, and a 15 req/min burst limiter.
+        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Base URL</span>
+          <code className="break-all font-mono text-[12px] text-ink">{origin}</code>
+          <CopyButton text={origin} />
         </div>
-        <span className="chip shrink-0">
-          <ShieldCheck className="h-3.5 w-3.5 text-accent" />
-          Base URL: <code className="font-mono text-[11px]">{origin}</code>
-        </span>
-      </div>
+      </header>
 
-      {/* API Key management */}
-      <section className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-6 py-4">
+      {/* API keys */}
+      <section>
+        <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line pb-3">
           <div>
-            <h2 className="text-base font-semibold text-ink">API Keys</h2>
-            <p className="mt-0.5 text-xs text-slate-500">Up to 25 keys per account. Each key gets 250 requests per day.</p>
+            <h2 className="text-sm font-medium text-ink">API Keys</h2>
+            <p className="mt-0.5 text-[12px] text-muted">
+              Up to 25 keys per account. Each key gets 250 requests per day.
+            </p>
           </div>
           {user && (
-            <button type="button" onClick={() => void loadKeys()} className="btn-ghost !text-xs" disabled={loadingKeys}>
-              <RefreshCw className={`h-3.5 w-3.5 ${loadingKeys ? "animate-spin" : ""}`} />
+            <button
+              type="button"
+              onClick={() => void loadKeys()}
+              className="btn-ghost !px-2 !py-1 !text-[12px]"
+              disabled={loadingKeys}
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingKeys ? "animate-spin" : ""}`} strokeWidth={1.5} />
               Refresh
             </button>
           )}
         </div>
 
         {!authReady ? (
-          <div className="space-y-3 p-6">
-            <div className="shimmer h-10 w-full rounded-xl" />
-            <div className="shimmer h-20 w-full rounded-xl" />
+          <div className="space-y-3 pt-5">
+            <div className="shimmer h-12 w-full rounded-lg" />
+            <div className="shimmer h-20 w-full rounded-lg" />
           </div>
         ) : !user ? (
-          <div className="flex flex-col items-center gap-4 p-8 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-              <KeyRound className="h-6 w-6" />
-            </div>
+          <div className="flex flex-col items-start gap-3 py-10">
+            <KeyRound className="h-5 w-5 text-muted" strokeWidth={1.5} />
             <div>
-              <h3 className="text-sm font-semibold text-ink">Log in to create and manage API keys</h3>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+              <h3 className="text-sm font-medium text-ink">Log in to create and manage API keys</h3>
+              <p className="mt-1 max-w-sm text-[13px] leading-relaxed text-muted">
                 Keys are tied to your KreativeSearch account so quotas and telemetry stay accurate.
               </p>
             </div>
@@ -485,8 +561,8 @@ export default function ApiPortalPage() {
             </Link>
           </div>
         ) : (
-          <div className="space-y-6 p-6">
-            <form onSubmit={createKey} className="rounded-2xl border border-line bg-card p-5">
+          <div className="pt-5">
+            <form onSubmit={createKey} className="rounded-lg border border-line bg-paper p-4">
               <div className="flex flex-col gap-4 lg:flex-row lg:items-end">
                 <div className="flex-1">
                   <label className="label" htmlFor="key-label">
@@ -503,7 +579,7 @@ export default function ApiPortalPage() {
                 </div>
                 <div>
                   <span className="label">Scopes</span>
-                  <div className="flex flex-wrap gap-2">
+                  <div className="flex flex-wrap gap-1.5">
                     {ALL_SCOPES.map((scope) => {
                       const active = selectedScopes.includes(scope);
                       return (
@@ -517,13 +593,13 @@ export default function ApiPortalPage() {
                                 : [...current, scope]
                             )
                           }
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+                          className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-2 font-mono text-[12px] transition-colors ${
                             active
-                              ? "border-accent bg-accent text-white"
-                              : "border-line bg-white text-slate-500 hover:border-indigo-200"
+                              ? "border-ink bg-ink text-white"
+                              : "border-line bg-white text-muted hover:border-zinc-300 hover:text-ink"
                           }`}
                         >
-                          {active && <Check className="h-3 w-3" />}
+                          {active && <Check className="h-3 w-3" strokeWidth={2} />}
                           {scope}
                         </button>
                       );
@@ -532,13 +608,16 @@ export default function ApiPortalPage() {
                 </div>
                 <motion.button
                   type="submit"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
+                  whileTap={{ scale: 0.985 }}
                   disabled={creating}
                   className="btn-primary shrink-0"
                 >
-                  {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
-                  Create API Key
+                  {creating ? (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                  ) : (
+                    <Plus className="h-4 w-4" strokeWidth={1.5} />
+                  )}
+                  Create API key
                 </motion.button>
               </div>
             </form>
@@ -546,105 +625,96 @@ export default function ApiPortalPage() {
             <AnimatePresence>
               {newKey && (
                 <motion.div
-                  initial={{ opacity: 0, y: -8, height: 0 }}
-                  animate={{ opacity: 1, y: 0, height: "auto" }}
-                  exit={{ opacity: 0, y: -8, height: 0 }}
-                  className="overflow-hidden"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.16 }}
+                  className="mt-4 rounded-lg border border-emerald-200 bg-emerald-50/60 p-4"
                 >
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
-                        <CheckCircle2 className="h-4 w-4" />
-                        New key created for “{newKey.label}”
-                      </div>
-                      <button type="button" onClick={() => setNewKey(null)} className="text-xs font-semibold text-emerald-700 hover:underline">
-                        Dismiss
-                      </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="text-sm font-medium text-emerald-800">
+                      New key created for “{newKey.label}”
                     </div>
-                    <p className="mt-1.5 text-xs text-emerald-700">
-                      Copy this key now. It is stored hashed in Supabase and cannot be shown again.
-                    </p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
-                      <code className="min-w-0 flex-1 break-all rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 font-mono text-xs text-ink">
-                        {newKey.key}
-                      </code>
-                      <CopyButton text={newKey.key} label="Copy key" />
-                    </div>
-                    <p className="mt-2 text-[11px] text-emerald-700">
-                      The key is already filled into the Playground below.
-                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setNewKey(null)}
+                      className="text-[12px] text-emerald-700 underline-offset-2 hover:underline"
+                    >
+                      Dismiss
+                    </button>
                   </div>
+                  <p className="mt-1 text-[12px] text-emerald-700">
+                    Copy this key now. It is stored hashed in Supabase and cannot be shown again.
+                  </p>
+                  <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+                    <code className="min-w-0 flex-1 break-all rounded-md border border-emerald-200 bg-white px-3 py-2 font-mono text-[12px] text-ink">
+                      {newKey.key}
+                    </code>
+                    <CopyButton text={newKey.key} label="Copy key" />
+                  </div>
+                  <p className="mt-2 text-[11px] text-emerald-700">The key is already filled into the Playground below.</p>
                 </motion.div>
               )}
             </AnimatePresence>
 
             {keys.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line p-8 text-center text-sm text-slate-500">
+              <div className="py-10 text-sm text-muted">
                 {loadingKeys ? "Loading keys…" : "No API keys yet. Create your first key above."}
               </div>
             ) : (
-              <div className="space-y-3">
+              <ul className="divide-y divide-line">
                 {keys.map((key) => (
-                  <motion.div
+                  <motion.li
                     key={key.id}
                     layout
-                    initial={{ opacity: 0, y: 8 }}
+                    initial={{ opacity: 0, y: 4 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className={`rounded-2xl border p-5 transition ${
-                      key.is_active ? "border-line bg-white" : "border-line bg-card opacity-75"
-                    }`}
+                    className="flex flex-col gap-3 py-4 lg:flex-row lg:items-center lg:justify-between"
                   >
-                    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                      <div className="min-w-0 flex-1 space-y-2.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-semibold text-ink">{key.label}</span>
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                        <span className="text-sm font-medium text-ink">{key.label}</span>
+                        <span className="inline-flex items-center gap-1.5 font-mono text-[11px] lowercase text-muted">
                           <span
-                            className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                              key.is_active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                            }`}
-                          >
-                            {key.is_active ? "Active" : "Revoked"}
+                            className={`h-1.5 w-1.5 rounded-full ${key.is_active ? "bg-emerald-500" : "bg-zinc-400"}`}
+                          />
+                          {key.is_active ? "active" : "revoked"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                        <code className="font-mono text-[12px] text-muted">{key.key_prefix}••••••••</code>
+                        {key.scopes.map((scope) => (
+                          <span key={scope} className="chip">
+                            {scope}
                           </span>
-                          <code className="rounded-lg bg-card px-2 py-0.5 font-mono text-[11px] text-slate-500">
-                            {key.key_prefix}••••••••••••••••
-                          </code>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          {key.scopes.map((scope) => (
-                            <span key={scope} className="chip !bg-accent-soft !text-accent">
-                              {scope}
-                            </span>
-                          ))}
-                          <span className="text-[11px] text-slate-400">Created {formatDate(key.created_at)}</span>
-                        </div>
-                        <div className="max-w-md">
-                          <QuotaBar used={key.requests_today} limit={key.daily_limit} />
-                        </div>
+                        ))}
+                        <span className="text-[12px] text-muted">Created {formatDate(key.created_at)}</span>
                       </div>
-                      <div className="flex shrink-0 flex-wrap gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void toggleActive(key)}
-                          disabled={busyKeyId === key.id}
-                          className="btn-secondary !px-3 !py-2 !text-xs"
-                        >
-                          {busyKeyId === key.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                          {key.is_active ? "Revoke" : "Reactivate"}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void deleteKey(key)}
-                          disabled={busyKeyId === key.id}
-                          className="btn-danger !px-3 !py-2 !text-xs"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Delete
-                        </button>
-                      </div>
+                      <QuotaBar used={key.requests_today} limit={key.daily_limit} />
                     </div>
-                  </motion.div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => void toggleActive(key)}
+                        disabled={busyKeyId === key.id}
+                        className="btn-secondary !px-3 !py-1.5 !text-[12px]"
+                      >
+                        {busyKeyId === key.id && <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />}
+                        {key.is_active ? "Revoke" : "Reactivate"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void deleteKey(key)}
+                        disabled={busyKeyId === key.id}
+                        className="btn-danger !px-3 !py-1.5 !text-[12px]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" strokeWidth={1.5} />
+                        Delete
+                      </button>
+                    </div>
+                  </motion.li>
                 ))}
-              </div>
+              </ul>
             )}
           </div>
         )}
@@ -652,84 +722,66 @@ export default function ApiPortalPage() {
 
       {/* Endpoint reference */}
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-slate-500">Endpoints</h2>
-        <div className="grid gap-4 md:grid-cols-3">
-          {(Object.keys(ENDPOINTS) as EndpointKey[]).map((key, index) => {
+        <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Endpoints</h2>
+        <div className="border-y border-line">
+          {(Object.keys(ENDPOINTS) as EndpointKey[]).map((key) => {
             const info = ENDPOINTS[key];
             return (
-              <motion.div
+              <div
                 key={key}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-                className="card p-5"
+                className="grid gap-2 py-4 sm:grid-cols-[220px_1fr] sm:gap-6 [&+&]:border-t [&+&]:border-line"
               >
                 <div className="flex items-center gap-2">
-                  <span
-                    className={`rounded-lg px-2 py-0.5 font-mono text-[11px] font-bold ${
-                      info.method === "GET" ? "bg-emerald-50 text-emerald-700" : "bg-accent-soft text-accent"
-                    }`}
-                  >
-                    {info.method}
-                  </span>
-                  <code className="truncate font-mono text-[12px] font-semibold text-ink">{info.path}</code>
+                  <MethodTag method={info.method} />
+                  <code className="font-mono text-[13px] text-ink">{info.path}</code>
                 </div>
-                <h3 className="mt-3 text-sm font-semibold text-ink">{info.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-slate-500">{info.description}</p>
-                <div className="mt-3 flex flex-wrap gap-1.5">
-                  <span className="chip">scope: {info.scope}</span>
-                  {key === "search" && <span className="chip">q, limit (1–10)</span>}
-                  {key === "suggest" && <span className="chip">q (prefix)</span>}
-                  {key === "extract" && <span className="chip">{`body: { "url" }`}</span>}
+                <div>
+                  <div className="flex flex-wrap items-baseline gap-x-2.5">
+                    <span className="text-sm font-medium text-ink">{info.title}</span>
+                    <span className="font-mono text-[11px] text-muted">
+                      {info.params} · scope {info.scope}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[13px] leading-relaxed text-muted">{info.description}</p>
                 </div>
-              </motion.div>
+              </div>
             );
           })}
         </div>
-        <p className="mt-3 text-xs text-slate-400">
-          Authenticate every request with <code className="font-mono text-slate-500">Authorization: Bearer ks_live_...</code>.
-          Responses include <code className="font-mono text-slate-500">X-RateLimit-Limit</code>,{" "}
-          <code className="font-mono text-slate-500">X-RateLimit-Remaining</code>,{" "}
-          <code className="font-mono text-slate-500">X-RateLimit-Reset</code>,{" "}
-          <code className="font-mono text-slate-500">X-Quota-Limit</code>, and{" "}
-          <code className="font-mono text-slate-500">X-Quota-Remaining</code>.
+        <p className="mt-3 text-[12px] leading-relaxed text-muted">
+          Authenticate every request with{" "}
+          <code className="font-mono text-ink">Authorization: Bearer ks_live_...</code>. Responses include{" "}
+          <code className="font-mono text-ink">X-RateLimit-Limit</code>,{" "}
+          <code className="font-mono text-ink">X-RateLimit-Remaining</code>,{" "}
+          <code className="font-mono text-ink">X-RateLimit-Reset</code>,{" "}
+          <code className="font-mono text-ink">X-Quota-Limit</code>, and{" "}
+          <code className="font-mono text-ink">X-Quota-Remaining</code>.
         </p>
       </section>
 
       {/* Playground + code generator */}
-      <section className="card overflow-hidden">
-        <div className="border-b border-line px-6 py-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
-            <Terminal className="h-4 w-4 text-accent" /> Interactive Playground
+      <section className="rounded-lg border border-line">
+        <div className="border-b border-line px-5 py-4">
+          <h2 className="flex items-center gap-2 text-sm font-medium text-ink">
+            <Terminal className="h-4 w-4 text-muted" strokeWidth={1.5} />
+            Interactive Playground
           </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
+          <p className="mt-0.5 text-[12px] text-muted">
             Send real requests with one of your keys, then inspect status, headers, and the JSON body.
           </p>
         </div>
 
-        <div className="grid gap-0 lg:grid-cols-2">
-          <div className="space-y-5 border-b border-line p-6 lg:border-b-0 lg:border-r">
-            <div className="grid grid-cols-3 rounded-xl border border-line bg-card p-1">
-              {(Object.keys(ENDPOINTS) as EndpointKey[]).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setEndpoint(key)}
-                  className={`relative rounded-lg px-2 py-2 text-xs font-semibold transition sm:text-sm ${
-                    endpoint === key ? "text-accent" : "text-slate-500 hover:text-ink"
-                  }`}
-                >
-                  {endpoint === key && (
-                    <motion.span
-                      layoutId="playground-endpoint-tab"
-                      className="absolute inset-0 rounded-lg border border-indigo-100 bg-white shadow-sm"
-                      transition={{ type: "spring", stiffness: 450, damping: 34 }}
-                    />
-                  )}
-                  <span className="relative">{ENDPOINTS[key].title}</span>
-                </button>
-              ))}
-            </div>
+        <div className="grid divide-y divide-line lg:grid-cols-2 lg:divide-x lg:divide-y-0">
+          <div className="space-y-5 p-5">
+            <UnderlineTabs<EndpointKey>
+              id="endpoint"
+              value={endpoint}
+              onChange={setEndpoint}
+              options={(Object.keys(ENDPOINTS) as EndpointKey[]).map((key) => ({
+                value: key,
+                label: ENDPOINTS[key].title,
+              }))}
+            />
 
             <div>
               <label className="label" htmlFor="playground-key">
@@ -739,7 +791,7 @@ export default function ApiPortalPage() {
                 <input
                   id="playground-key"
                   type={showKey ? "text" : "password"}
-                  className="input pr-11 font-mono text-xs"
+                  className="input pr-10 font-mono text-[12px]"
                   value={apiKey}
                   onChange={(event) => setApiKey(event.target.value)}
                   placeholder="ks_live_..."
@@ -749,15 +801,19 @@ export default function ApiPortalPage() {
                 <button
                   type="button"
                   onClick={() => setShowKey((value) => !value)}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-slate-400 transition hover:bg-card hover:text-ink"
+                  className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-md p-2 text-zinc-400 transition-colors hover:bg-paper hover:text-ink"
                   aria-label={showKey ? "Hide API key" : "Show API key"}
                 >
-                  {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showKey ? (
+                    <EyeOff className="h-4 w-4" strokeWidth={1.5} />
+                  ) : (
+                    <Eye className="h-4 w-4" strokeWidth={1.5} />
+                  )}
                 </button>
               </div>
-              <p className="mt-1.5 text-[11px] text-slate-400">
+              <p className="mt-1.5 text-[11px] text-muted">
                 {user
-                  ? activeKeys.length > 0
+                  ? keys.some((key) => key.is_active)
                     ? "Pick an active key you saved, or create a new one above."
                     : "Create a key above to auto-fill this field."
                   : "Paste a KreativeSearch API key to run requests."}
@@ -765,7 +821,7 @@ export default function ApiPortalPage() {
             </div>
 
             {endpoint === "search" && (
-              <div className="grid gap-4 sm:grid-cols-[1fr_140px]">
+              <div className="grid gap-4 sm:grid-cols-[1fr_120px]">
                 <div>
                   <label className="label" htmlFor="pg-search-q">
                     Query (q)
@@ -830,73 +886,70 @@ export default function ApiPortalPage() {
 
             <motion.button
               type="button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
+              whileTap={{ scale: 0.985 }}
               onClick={() => void runPlayground()}
               disabled={running || !apiKey.trim()}
               className="btn-primary w-full"
             >
-              {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+              {running ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+              ) : (
+                <Play className="h-4 w-4" strokeWidth={1.5} />
+              )}
               Send {ENDPOINTS[endpoint].method} request
             </motion.button>
 
-            <div className="rounded-2xl border border-line bg-card p-4">
-              <div className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">Request preview</div>
-              <code className="block break-all font-mono text-[11.5px] leading-relaxed text-slate-600">
-                {ENDPOINTS[endpoint].method}{" "}
-                {buildEndpointUrl(origin, endpoint, endpoint === "suggest" ? suggestQuery : searchQuery, searchLimit, extractUrl)}
+            <div className="rounded-lg border border-line bg-paper p-3">
+              <div className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                Request preview
+              </div>
+              <code className="block break-all font-mono text-[11.5px] leading-relaxed text-ink">
+                {ENDPOINTS[endpoint].method} {requestPreview}
               </code>
             </div>
           </div>
 
-          <div className="space-y-4 bg-card/50 p-6">
+          <div className="space-y-4 p-5">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold text-ink">Response</h3>
+              <h3 className="text-sm font-medium text-ink">Response</h3>
               {result && (
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                    result.ok
-                      ? "bg-emerald-50 text-emerald-700"
-                      : result.status === 0
-                      ? "bg-red-50 text-red-600"
-                      : "bg-amber-50 text-amber-700"
-                  }`}
-                >
-                  {result.ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <AlertCircle className="h-3.5 w-3.5" />}
-                  {result.status === 0 ? "Network error" : `${result.status} ${result.statusText}`}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[12px] text-ink">
+                    <span className={`h-1.5 w-1.5 rounded-full ${statusDot}`} />
+                    {result.status === 0 ? "Network error" : `${result.status} ${result.statusText}`}
+                  </span>
+                  <span className="font-mono text-[11px] tabular-nums text-muted">{result.durationMs}ms</span>
+                </div>
               )}
             </div>
 
             {!result ? (
-              <div className="flex h-64 flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-white text-center">
-                <Code2 className="h-6 w-6 text-slate-300" />
-                <p className="mt-2 max-w-xs text-xs leading-relaxed text-slate-400">
+              <div className="flex h-56 flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-line text-center">
+                <Code2 className="h-5 w-5 text-zinc-300" strokeWidth={1.5} />
+                <p className="max-w-xs text-[13px] leading-relaxed text-muted">
                   Send a request to see the HTTP status, rate-limit headers, quota headers, and formatted JSON
                   response here.
                 </p>
               </div>
             ) : (
-              <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-3">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-                  <span className="chip">
-                    <Activity className="h-3.5 w-3.5 text-accent" />
-                    {result.durationMs}ms
-                  </span>
-                  <span className="chip font-mono !text-[11px]">{result.method}</span>
+              <motion.div
+                initial={{ opacity: 0, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.16 }}
+                className="space-y-4"
+              >
+                <div className="mb-3 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                  {result.method} {result.url}
                 </div>
                 {result.headers.length > 0 && (
-                  <div className="flex flex-wrap gap-1.5">
+                  <dl className="grid grid-cols-1 gap-x-6 gap-y-1 font-mono text-[11px] sm:grid-cols-2">
                     {result.headers.map((header) => (
-                      <span
-                        key={header.name}
-                        className="inline-flex items-center gap-1 rounded-lg border border-line bg-white px-2 py-1 font-mono text-[11px] text-slate-500"
-                      >
-                        <span className="text-slate-400">{header.name}:</span>
-                        <span className="font-semibold text-ink">{header.value}</span>
-                      </span>
+                      <div key={header.name} className="flex gap-1.5 break-all">
+                        <dt className="shrink-0 text-muted">{header.name}:</dt>
+                        <dd className="text-ink">{header.value}</dd>
+                      </div>
                     ))}
-                  </div>
+                  </dl>
                 )}
                 <div className="relative">
                   <div className="absolute right-2 top-2 z-10">
@@ -911,42 +964,47 @@ export default function ApiPortalPage() {
           </div>
         </div>
 
-        {/* Code generator */}
-        <div className="border-t border-line p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="border-t border-line p-5">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <Code2 className="h-4 w-4 text-accent" /> Code generator
+              <h3 className="flex items-center gap-2 text-sm font-medium text-ink">
+                <Code2 className="h-4 w-4 text-muted" strokeWidth={1.5} />
+                Code generator
               </h3>
-              <p className="mt-0.5 text-xs text-slate-500">Ready-to-run snippets for the current endpoint and inputs.</p>
+              <p className="mt-0.5 text-[12px] text-muted">
+                Ready-to-run snippets for the current endpoint and inputs.
+              </p>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="inline-flex rounded-xl border border-line bg-card p-1">
+            <div className="flex items-center gap-3">
+              <div className="flex gap-4">
                 {(
                   [
                     { key: "curl" as const, label: "cURL" },
                     { key: "typescript" as const, label: "TypeScript" },
                     { key: "python" as const, label: "Python" },
                   ]
-                ).map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setLang(item.key)}
-                    className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      lang === item.key ? "text-accent" : "text-slate-500 hover:text-ink"
-                    }`}
-                  >
-                    {lang === item.key && (
-                      <motion.span
-                        layoutId="code-lang-tab"
-                        className="absolute inset-0 rounded-lg border border-indigo-100 bg-white shadow-sm"
-                        transition={{ type: "spring", stiffness: 450, damping: 34 }}
-                      />
-                    )}
-                    <span className="relative">{item.label}</span>
-                  </button>
-                ))}
+                ).map((item) => {
+                  const active = lang === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() => setLang(item.key)}
+                      className={`relative pb-1 text-[13px] font-medium transition-colors ${
+                        active ? "text-ink" : "text-muted hover:text-ink"
+                      }`}
+                    >
+                      {item.label}
+                      {active && (
+                        <motion.span
+                          layoutId="tab-underline-code"
+                          className="absolute inset-x-0 -bottom-px h-px bg-ink"
+                          transition={{ type: "spring", stiffness: 520, damping: 40 }}
+                        />
+                      )}
+                    </button>
+                  );
+                })}
               </div>
               <CopyButton text={snippets[lang]} label="Copy code" />
             </div>
