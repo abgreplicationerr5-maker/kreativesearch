@@ -3,21 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowUpRight,
-  Check,
-  CheckCircle2,
-  Code2,
-  Copy,
-  ExternalLink,
-  Loader2,
-  Palette,
-  Plus,
-  ShieldCheck,
-  Sparkles,
-  Trash2,
-  X,
-} from "lucide-react";
+import { Check, CheckCircle2, Copy, ExternalLink, Loader2, Plus, Trash2, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { OAuthButton } from "@/components/OAuthButton";
 import {
@@ -43,6 +29,12 @@ type CodeLang = "html" | "react" | "callback";
 
 const SECRET_STORAGE_PREFIX = "kreativesearch.oauth_secret.";
 const TEST_STORAGE_KEY = "kreativesearch.oauth_last_test";
+
+const CODE_TABS: Array<{ key: CodeLang; label: string }> = [
+  { key: "html", label: "HTML / JS" },
+  { key: "react", label: "React / Next.js" },
+  { key: "callback", label: "Callback Handler" },
+];
 
 function randomState(): string {
   const bytes = new Uint8Array(16);
@@ -83,15 +75,15 @@ function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) 
           window.setTimeout(() => setCopied(false), 1600);
         }
       }}
-      className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:border-indigo-200 hover:text-accent"
+      className="inline-flex items-center gap-1.5 rounded-md border border-line bg-white px-2.5 py-1.5 font-mono text-[11px] text-muted transition-colors hover:border-zinc-300 hover:text-ink"
     >
-      {copied ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+      {copied ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
       {copied ? "Copied" : label}
     </button>
   );
 }
 
-function OptionPills<T extends string>({
+function Segmented<T extends string>({
   id,
   options,
   value,
@@ -103,7 +95,7 @@ function OptionPills<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="inline-flex flex-wrap rounded-xl border border-line bg-card p-1">
+    <div className="inline-flex flex-wrap rounded-lg border border-line bg-paper p-0.5">
       {options.map((option) => {
         const active = option.value === value;
         return (
@@ -111,21 +103,33 @@ function OptionPills<T extends string>({
             key={option.value}
             type="button"
             onClick={() => onChange(option.value)}
-            className={`relative rounded-lg px-3.5 py-2 text-xs font-semibold transition sm:text-[13px] ${
-              active ? "text-accent" : "text-slate-500 hover:text-ink"
+            className={`relative rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${
+              active ? "text-ink" : "text-muted hover:text-ink"
             }`}
           >
             {active && (
               <motion.span
                 layoutId={`oauth-option-${id}`}
-                className="absolute inset-0 rounded-lg border border-indigo-100 bg-white shadow-sm"
-                transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                className="absolute inset-0 rounded-md border border-line bg-white"
+                transition={{ duration: 0.16 }}
               />
             )}
             <span className="relative">{option.label}</span>
           </button>
         );
       })}
+    </div>
+  );
+}
+
+function StepHeader({ index, title, description }: { index: string; title: string; description: string }) {
+  return (
+    <div className="flex flex-col gap-1 border-b border-line px-5 py-3.5 sm:flex-row sm:items-baseline sm:gap-4">
+      <div className="flex shrink-0 items-baseline gap-2.5">
+        <span className="font-mono text-[11px] tabular-nums text-zinc-400">{index}</span>
+        <h2 className="text-sm font-medium text-ink">{title}</h2>
+      </div>
+      <p className="text-[13px] leading-relaxed text-muted">{description}</p>
     </div>
   );
 }
@@ -399,50 +403,36 @@ export default function OAuthStudioPage() {
   const previewKinds = kindsForMode(mode);
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <div className="space-y-10">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">OAuth Login Studio</h1>
-          <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
+          <h1 className="text-2xl font-semibold tracking-tightest text-ink">OAuth Studio</h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">
             Add “Log In with KreativeSearch” and “Sign Up with KreativeSearch” to any app. Register a client,
             customize the button, test the real flow, and copy production code.
           </p>
         </div>
-        <span className="chip shrink-0">
-          <ShieldCheck className="h-3.5 w-3.5 text-accent" /> OAuth 2.0 Authorization Code
-        </span>
+        <span className="shrink-0 font-mono text-[11px] text-muted">OAuth 2.0 · Authorization Code flow</span>
       </div>
 
       {/* Register app */}
       <section className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-6 py-4">
-          <div>
-            <h2 className="text-base font-semibold text-ink">1. Register an OAuth application</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              You get a real <code className="font-mono">ks_client_...</code> id and a one-time{" "}
-              <code className="font-mono">ks_secret_...</code> secret (stored hashed).
-            </p>
-          </div>
-          {user && (
-            <span className="chip">
-              {apps.length} {apps.length === 1 ? "app" : "apps"}
-            </span>
-          )}
-        </div>
+        <StepHeader
+          index="01"
+          title="Register an OAuth application"
+          description="You get a real ks_client_… id and a one-time ks_secret_… secret (stored hashed)."
+        />
 
         {!authReady ? (
-          <div className="space-y-3 p-6">
-            <div className="shimmer h-10 w-full rounded-xl" />
-            <div className="shimmer h-24 w-full rounded-xl" />
+          <div className="space-y-3 p-5">
+            <div className="shimmer h-10 w-full rounded-lg" />
+            <div className="shimmer h-24 w-full rounded-lg" />
           </div>
         ) : !user ? (
-          <div className="flex flex-col items-center gap-4 p-8 text-center">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-              <ShieldCheck className="h-6 w-6" />
-            </div>
+          <div className="flex flex-col items-start gap-3 p-5 sm:p-6">
             <div>
-              <h3 className="text-sm font-semibold text-ink">Log in to register OAuth applications</h3>
-              <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
+              <h3 className="text-sm font-medium text-ink">Log in to register OAuth applications</h3>
+              <p className="mt-1 max-w-sm text-sm text-muted">
                 Apps belong to your KreativeSearch account, so you can manage them and see connected users.
               </p>
             </div>
@@ -451,8 +441,8 @@ export default function OAuthStudioPage() {
             </Link>
           </div>
         ) : (
-          <div className="space-y-5 p-6">
-            <form onSubmit={registerApp} className="rounded-2xl border border-line bg-card p-5">
+          <div className="space-y-5 p-5 sm:p-6">
+            <form onSubmit={registerApp} className="rounded-lg border border-line bg-paper p-4 sm:p-5">
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
                   <label className="label" htmlFor="oauth-app-name">
@@ -485,92 +475,99 @@ export default function OAuthStudioPage() {
                       }}
                       placeholder="https://yourapp.com/api/auth/callback"
                     />
-                    <button type="button" onClick={addUri} className="btn-secondary shrink-0 !px-3" aria-label="Add redirect URI">
-                      <Plus className="h-4 w-4" />
+                    <button
+                      type="button"
+                      onClick={addUri}
+                      className="btn-secondary shrink-0 !px-3"
+                      aria-label="Add redirect URI"
+                    >
+                      <Plus className="h-4 w-4" strokeWidth={1.5} />
                     </button>
                   </div>
                 </div>
               </div>
 
               {uriList.length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
+                <ul className="mt-4 divide-y divide-line border-t border-line">
                   {uriList.map((uri) => (
-                    <span
-                      key={uri}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 font-mono text-[11px] text-slate-600"
-                    >
-                      {uri}
+                    <li key={uri} className="flex items-center justify-between gap-3 py-2">
+                      <code className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{uri}</code>
                       <button
                         type="button"
                         onClick={() => setUriList((current) => current.filter((item) => item !== uri))}
-                        className="rounded-full p-0.5 text-slate-400 transition hover:bg-card hover:text-red-500"
+                        className="rounded p-1 text-zinc-400 transition-colors hover:bg-white hover:text-red-600"
                         aria-label={`Remove ${uri}`}
                       >
-                        <X className="h-3 w-3" />
+                        <X className="h-3.5 w-3.5" strokeWidth={1.5} />
                       </button>
-                    </span>
+                    </li>
                   ))}
-                </div>
+                </ul>
               )}
 
-              <div className="mt-4 flex justify-end">
-                <motion.button
-                  type="submit"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
-                  disabled={creatingApp}
-                  className="btn-primary"
-                >
-                  {creatingApp ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <span className="font-mono text-[11px] text-muted">
+                  {user ? `${apps.length} ${apps.length === 1 ? "app" : "apps"} registered` : ""}
+                </span>
+                <button type="submit" disabled={creatingApp} className="btn-primary">
+                  {creatingApp ? (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                  ) : (
+                    <Plus className="h-4 w-4" strokeWidth={1.5} />
+                  )}
                   Register OAuth App
-                </motion.button>
+                </button>
               </div>
             </form>
 
             <AnimatePresence>
               {createdApp && (
                 <motion.div
-                  initial={{ opacity: 0, y: -8, height: 0 }}
-                  animate={{ opacity: 1, y: 0, height: "auto" }}
-                  exit={{ opacity: 0, y: -8, height: 0 }}
-                  className="overflow-hidden"
+                  initial={{ opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -6 }}
+                  transition={{ duration: 0.16 }}
                 >
-                  <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5">
+                  <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-4 sm:p-5">
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-sm font-semibold text-emerald-800">
-                        <CheckCircle2 className="h-4 w-4" />
-                        “{createdApp.app.app_name}” is ready
+                      <div className="flex items-center gap-2 text-sm font-medium text-emerald-900">
+                        <CheckCircle2 className="h-4 w-4" strokeWidth={1.5} />
+                        {createdApp.app.app_name} is ready
                       </div>
                       <button
                         type="button"
                         onClick={() => setCreatedApp(null)}
-                        className="text-xs font-semibold text-emerald-700 hover:underline"
+                        className="text-xs font-medium text-emerald-700 hover:underline"
                       >
                         Dismiss
                       </button>
                     </div>
-                    <p className="mt-1.5 text-xs text-emerald-700">
+                    <p className="mt-1.5 text-[13px] text-emerald-800">
                       Copy the client secret now. It is stored hashed in Supabase and cannot be shown again.
                     </p>
-                    <div className="mt-3 space-y-2.5">
+                    <div className="mt-3 space-y-2">
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <span className="w-24 shrink-0 text-xs font-semibold uppercase tracking-wide text-emerald-700">Client ID</span>
-                        <code className="min-w-0 flex-1 break-all rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 font-mono text-xs text-ink">
+                        <span className="w-24 shrink-0 font-mono text-[11px] uppercase tracking-wide text-emerald-700">
+                          Client ID
+                        </span>
+                        <code className="min-w-0 flex-1 break-all rounded-md border border-emerald-200 bg-white px-3 py-2 font-mono text-[11px] text-ink">
                           {createdApp.app.client_id}
                         </code>
                         <CopyButton text={createdApp.app.client_id} label="Copy ID" />
                       </div>
                       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                        <span className="w-24 shrink-0 text-xs font-semibold uppercase tracking-wide text-emerald-700">Client Secret</span>
-                        <code className="min-w-0 flex-1 break-all rounded-xl border border-emerald-200 bg-white px-3.5 py-2.5 font-mono text-xs text-ink">
+                        <span className="w-24 shrink-0 font-mono text-[11px] uppercase tracking-wide text-emerald-700">
+                          Client Secret
+                        </span>
+                        <code className="min-w-0 flex-1 break-all rounded-md border border-emerald-200 bg-white px-3 py-2 font-mono text-[11px] text-ink">
                           {createdApp.clientSecret}
                         </code>
                         <CopyButton text={createdApp.clientSecret} label="Copy secret" />
                       </div>
                     </div>
                     <p className="mt-2 text-[11px] text-emerald-700">
-                      The secret is kept in this browser tab&apos;s session storage so the live preview can
-                      complete the token exchange automatically.
+                      The secret is kept in this browser tab&apos;s session storage so the live preview can complete
+                      the token exchange automatically.
                     </p>
                   </div>
                 </motion.div>
@@ -579,54 +576,63 @@ export default function OAuthStudioPage() {
 
             {loadingApps && apps.length === 0 ? (
               <div className="space-y-2">
-                <div className="shimmer h-14 w-full rounded-xl" />
-                <div className="shimmer h-14 w-full rounded-xl" />
+                <div className="shimmer h-14 w-full rounded-lg" />
+                <div className="shimmer h-14 w-full rounded-lg" />
               </div>
             ) : apps.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-line p-6 text-center text-sm text-slate-500">
+              <p className="border-t border-line pt-5 text-[13px] text-muted">
                 No OAuth apps yet. Register one above to unlock the live preview and code generator.
-              </div>
+              </p>
             ) : (
-              <ul className="space-y-2">
-                {apps.map((app) => (
-                  <li
-                    key={app.id}
-                    className={`flex flex-col gap-2 rounded-2xl border px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
-                      app.client_id === selectedClientId ? "border-accent/40 bg-accent-soft/40" : "border-line bg-white"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-ink">{app.app_name}</span>
-                        <code className="rounded-lg bg-card px-2 py-0.5 font-mono text-[11px] text-slate-500">
-                          {app.client_id}
-                        </code>
+              <ul className="divide-y divide-line border-t border-line">
+                {apps.map((app) => {
+                  const selected = app.client_id === selectedClientId;
+                  return (
+                    <li
+                      key={app.id}
+                      className={`flex flex-col gap-2 border-l-2 px-3 py-3 sm:flex-row sm:items-center sm:justify-between ${
+                        selected ? "border-l-ink bg-paper" : "border-l-transparent"
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-medium text-ink">{app.app_name}</span>
+                          <code className="font-mono text-[11px] text-muted">{app.client_id}</code>
+                        </div>
+                        <p className="mt-1 truncate font-mono text-[11px] text-zinc-500">
+                          {app.redirect_uris.join(" · ")} · created {formatDate(app.created_at)}
+                        </p>
                       </div>
-                      <p className="mt-1 truncate text-xs text-slate-400">
-                        {app.redirect_uris.join(" · ")} · created {formatDate(app.created_at)}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedClientId(app.client_id)}
-                        disabled={app.client_id === selectedClientId}
-                        className="btn-secondary !px-3 !py-1.5 !text-xs"
-                      >
-                        {app.client_id === selectedClientId ? "Selected" : "Use app"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void deleteApp(app)}
-                        disabled={busyAppId === app.id}
-                        className="btn-danger !px-3 !py-1.5 !text-xs"
-                        aria-label={`Delete ${app.app_name}`}
-                      >
-                        {busyAppId === app.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  </li>
-                ))}
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setSelectedClientId(app.client_id)}
+                          disabled={selected}
+                          className={`inline-flex h-8 items-center rounded-md border px-3 text-[13px] font-medium transition-colors ${
+                            selected
+                              ? "cursor-default border-line bg-white text-muted"
+                              : "border-line bg-white text-ink hover:border-zinc-300 hover:bg-paper"
+                          }`}
+                        >
+                          {selected ? "Selected" : "Use app"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void deleteApp(app)}
+                          disabled={busyAppId === app.id}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-white hover:text-red-600 disabled:opacity-40"
+                          aria-label={`Delete ${app.app_name}`}
+                        >
+                          {busyAppId === app.id ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" strokeWidth={1.5} />
+                          ) : (
+                            <Trash2 className="h-4 w-4" strokeWidth={1.5} />
+                          )}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>
@@ -635,17 +641,14 @@ export default function OAuthStudioPage() {
 
       {/* Customizer + preview */}
       <section className="card overflow-hidden">
-        <div className="border-b border-line px-6 py-4">
-          <h2 className="flex items-center gap-2 text-base font-semibold text-ink">
-            <Palette className="h-4 w-4 text-accent" /> 2. Customize the button
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-500">
-            Pick a mode, style, radius, and size. The live preview is the real button, wired to the selected client.
-          </p>
-        </div>
+        <StepHeader
+          index="02"
+          title="Customize the button"
+          description="Pick a mode, style, radius, and size. The live preview is the real button, wired to the selected client."
+        />
 
         <div className="grid gap-0 lg:grid-cols-2">
-          <div className="space-y-5 border-b border-line p-6 lg:border-b-0 lg:border-r">
+          <div className="space-y-6 border-b border-line p-5 sm:p-6 lg:border-b-0 lg:border-r">
             <div>
               <label className="label" htmlFor="oauth-app-select">
                 Application (client_id)
@@ -668,7 +671,7 @@ export default function OAuthStudioPage() {
 
             <div>
               <span className="label">Button mode</span>
-              <div className="grid gap-2">
+              <div className="grid gap-1.5">
                 {(Object.keys(MODE_LABELS) as OAuthWidgetMode[]).map((option) => {
                   const active = mode === option;
                   return (
@@ -676,14 +679,20 @@ export default function OAuthStudioPage() {
                       key={option}
                       type="button"
                       onClick={() => setMode(option)}
-                      className={`flex items-center justify-between rounded-xl border px-4 py-3 text-left text-sm font-medium transition ${
+                      className={`flex items-center gap-3 rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors ${
                         active
-                          ? "border-accent bg-accent-soft/60 text-accent ring-4 ring-accent/10"
-                          : "border-line bg-white text-slate-600 hover:border-slate-300"
+                          ? "border-ink bg-white font-medium text-ink"
+                          : "border-line bg-white text-muted hover:border-zinc-300 hover:text-ink"
                       }`}
                     >
+                      <span
+                        className={`flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full border ${
+                          active ? "border-ink" : "border-zinc-300"
+                        }`}
+                      >
+                        {active && <span className="h-1.5 w-1.5 rounded-full bg-ink" />}
+                      </span>
                       <span>{MODE_LABELS[option]}</span>
-                      {active && <Check className="h-4 w-4 shrink-0" />}
                     </button>
                   );
                 })}
@@ -693,7 +702,7 @@ export default function OAuthStudioPage() {
             <div className="space-y-4">
               <div>
                 <span className="label">Theme</span>
-                <OptionPills<OAuthTheme>
+                <Segmented<OAuthTheme>
                   id="theme"
                   value={theme}
                   onChange={setTheme}
@@ -705,7 +714,7 @@ export default function OAuthStudioPage() {
               </div>
               <div>
                 <span className="label">Corner radius</span>
-                <OptionPills<OAuthRadius>
+                <Segmented<OAuthRadius>
                   id="radius"
                   value={radius}
                   onChange={setRadius}
@@ -717,7 +726,7 @@ export default function OAuthStudioPage() {
               </div>
               <div>
                 <span className="label">Size</span>
-                <OptionPills<OAuthSize>
+                <Segmented<OAuthSize>
                   id="size"
                   value={size}
                   onChange={setSize}
@@ -746,7 +755,7 @@ export default function OAuthStudioPage() {
                     </option>
                   ))}
                 </select>
-                <p className="mt-1.5 text-[11px] text-slate-400">
+                <p className="mt-1.5 text-[11px] leading-relaxed text-zinc-500">
                   {selectedApp.redirect_uris.includes(`${origin}/oauth/callback`)
                     ? "The KreativeSearch test callback completes the full code → token → userinfo exchange."
                     : "External redirect URIs will receive ?code=...&state=... directly."}
@@ -755,16 +764,13 @@ export default function OAuthStudioPage() {
             )}
           </div>
 
-          <div className="flex flex-col justify-between gap-5 bg-card/50 p-6">
+          <div className="flex flex-col gap-5 bg-paper/60 p-5 sm:p-6">
             <div>
-              <div className="mb-3 flex items-center justify-between">
-                <h3 className="text-sm font-semibold text-ink">Live interactive preview</h3>
-                <span className="chip">
-                  <Sparkles className="h-3.5 w-3.5 text-accent" />
-                  Click to test
-                </span>
+              <div className="mb-3 flex items-baseline justify-between gap-3">
+                <h3 className="text-sm font-medium text-ink">Live interactive preview</h3>
+                <span className="font-mono text-[11px] text-muted">Click to test</span>
               </div>
-              <div className="flex min-h-[220px] items-center justify-center rounded-2xl border border-line bg-white p-8 [background-image:radial-gradient(#E2E8F0_1px,transparent_1px)] [background-size:16px_16px]">
+              <div className="flex min-h-[220px] items-center justify-center rounded-lg border border-line bg-white p-8 [background-image:radial-gradient(#E4E4E7_1px,transparent_1px)] [background-size:16px_16px]">
                 <div className="flex w-full flex-wrap items-center justify-center gap-3">
                   {previewKinds.map((kind) => (
                     <OAuthButton
@@ -779,29 +785,39 @@ export default function OAuthStudioPage() {
                 </div>
               </div>
               {!selectedApp && (
-                <p className="mt-2.5 text-xs text-slate-500">
+                <p className="mt-2.5 text-[13px] text-muted">
                   Register an OAuth app above to make the preview buttons launch a live{" "}
-                  <code className="font-mono">/oauth/authorize</code> popup.
+                  <code className="font-mono text-[11px] text-ink">/oauth/authorize</code> popup.
                 </p>
               )}
             </div>
 
-            <div className="rounded-2xl border border-line bg-white p-4 text-xs leading-relaxed text-slate-500">
-              <div className="mb-2 font-semibold uppercase tracking-[0.08em] text-slate-400">What the popup tests</div>
+            <div className="rounded-lg border border-line bg-white p-4 text-[13px] leading-relaxed text-muted">
+              <div className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">
+                What the popup tests
+              </div>
               <ol className="space-y-1.5">
-                <li>
-                  <span className="font-semibold text-ink">1.</span> Opens{" "}
-                  <code className="font-mono text-[11px] text-slate-600">/oauth/authorize</code> in {mode === "both" ? "Login or Signup" : mode === "signup" ? "Signup" : "Login"} mode.
+                <li className="flex gap-2">
+                  <span className="font-mono text-[11px] text-ink">1.</span>
+                  <span>
+                    Opens <code className="font-mono text-[11px] text-ink">/oauth/authorize</code> in{" "}
+                    {mode === "both" ? "Login or Signup" : mode === "signup" ? "Signup" : "Login"} mode.
+                  </span>
                 </li>
-                <li>
-                  <span className="font-semibold text-ink">2.</span> Issues a single-use code in{" "}
-                  <code className="font-mono text-[11px] text-slate-600">oauth_codes</code> and redirects to{" "}
-                  <code className="font-mono text-[11px] text-slate-600">redirect_uri</code>.
+                <li className="flex gap-2">
+                  <span className="font-mono text-[11px] text-ink">2.</span>
+                  <span>
+                    Issues a single-use code in <code className="font-mono text-[11px] text-ink">oauth_codes</code> and
+                    redirects to <code className="font-mono text-[11px] text-ink">redirect_uri</code>.
+                  </span>
                 </li>
-                <li>
-                  <span className="font-semibold text-ink">3.</span> At <code className="font-mono text-[11px] text-slate-600">{origin}/oauth/callback</code>, exchanges the code at{" "}
-                  <code className="font-mono text-[11px] text-slate-600">/api/oauth/token</code> and loads{" "}
-                  <code className="font-mono text-[11px] text-slate-600">/api/oauth/userinfo</code>.
+                <li className="flex gap-2">
+                  <span className="font-mono text-[11px] text-ink">3.</span>
+                  <span>
+                    At <code className="font-mono text-[11px] text-ink">{origin}/oauth/callback</code>, exchanges the
+                    code at <code className="font-mono text-[11px] text-ink">/api/oauth/token</code> and loads{" "}
+                    <code className="font-mono text-[11px] text-ink">/api/oauth/userinfo</code>.
+                  </span>
                 </li>
               </ol>
             </div>
@@ -809,70 +825,70 @@ export default function OAuthStudioPage() {
         </div>
 
         {/* Code generator */}
-        <div className="border-t border-line p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="border-t border-line p-5 sm:p-6">
+          <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-                <Code2 className="h-4 w-4 text-accent" /> 3. Embed code generator
-              </h3>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-mono text-[11px] tabular-nums text-zinc-400">03</span>
+                <h3 className="text-sm font-medium text-ink">Embed code generator</h3>
+              </div>
+              <p className="mt-1 text-[13px] text-muted">
                 Pre-filled with the selected client_id, redirect URI, button style, and your deployment URL.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex rounded-xl border border-line bg-card p-1">
-                {(
-                  [
-                    { key: "html" as const, label: "HTML / JS" },
-                    { key: "react" as const, label: "React / Next.js" },
-                    { key: "callback" as const, label: "Callback Handler" },
-                  ]
-                ).map((item) => (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setLang(item.key)}
-                    className={`relative rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                      lang === item.key ? "text-accent" : "text-slate-500 hover:text-ink"
-                    }`}
-                  >
-                    {lang === item.key && (
-                      <motion.span
-                        layoutId="oauth-code-tab"
-                        className="absolute inset-0 rounded-lg border border-indigo-100 bg-white shadow-sm"
-                        transition={{ type: "spring", stiffness: 450, damping: 34 }}
-                      />
-                    )}
-                    <span className="relative">{item.label}</span>
-                  </button>
-                ))}
-              </div>
-              <CopyButton text={snippet} label="Copy code" />
-            </div>
+            <CopyButton text={snippet} label="Copy code" />
           </div>
+
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-b border-line">
+            <div className="flex items-center gap-5">
+              {CODE_TABS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setLang(item.key)}
+                  className={`relative -mb-px pb-2.5 text-[13px] font-medium transition-colors ${
+                    lang === item.key ? "text-ink" : "text-muted hover:text-ink"
+                  }`}
+                >
+                  {item.label}
+                  {lang === item.key && (
+                    <motion.span
+                      layoutId="oauth-code-tab"
+                      className="absolute inset-x-0 bottom-0 h-px bg-ink"
+                      transition={{ duration: 0.18 }}
+                    />
+                  )}
+                </button>
+              ))}
+            </div>
+            <span className="hidden pb-2.5 font-mono text-[11px] text-zinc-400 sm:inline">client_id · redirect_uri · style</span>
+          </div>
+
           {!selectedApp && (
-            <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-700">
+            <p className="mt-4 text-[13px] text-amber-700">
               Register an OAuth app above, then select it. The generated code fills in that app&apos;s real client_id
               and redirect URI.
             </p>
           )}
+
           <pre className="code-block mt-4 max-h-[480px] overflow-auto">{snippet}</pre>
-          <div className="mt-3 flex flex-wrap gap-2 text-xs">
+
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 font-mono text-[11px]">
             <a
-              href={`/api/oauth/token`}
+              href="/api/oauth/token"
               target="_blank"
               rel="noreferrer"
-              className="chip hover:border-indigo-200 hover:text-accent"
+              className="inline-flex items-center gap-1 text-muted transition-colors hover:text-accent"
             >
-              POST /api/oauth/token <ExternalLink className="h-3 w-3" />
+              POST /api/oauth/token <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
             </a>
             <a
-              href={`/api/oauth/userinfo`}
+              href="/api/oauth/userinfo"
               target="_blank"
               rel="noreferrer"
-              className="chip hover:border-indigo-200 hover:text-accent"
+              className="inline-flex items-center gap-1 text-muted transition-colors hover:text-accent"
             >
-              GET /api/oauth/userinfo <ArrowUpRight className="h-3 w-3" />
+              GET /api/oauth/userinfo <ExternalLink className="h-3 w-3" strokeWidth={1.5} />
             </a>
           </div>
         </div>
