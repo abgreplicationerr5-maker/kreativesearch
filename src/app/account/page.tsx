@@ -3,19 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import {
-  Activity,
-  KeyRound,
-  Link2,
-  Loader2,
-  LockKeyhole,
-  LogOut,
-  Search,
-  ShieldCheck,
-  Unlink,
-  UserRound,
-} from "lucide-react";
+import { Loader2, LogOut, Unlink } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
+import { BrandMark } from "@/components/Logo";
 import { getBrowserSupabase, hasBrowserSupabase } from "@/lib/supabase/browser";
 import type { OAuthAuthorization, Telemetry } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
@@ -101,19 +91,17 @@ function AuthCard() {
   };
 
   return (
-    <div className="mx-auto max-w-md">
-      <div className="mb-6 text-center">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-accent-soft text-accent">
-          <UserRound className="h-6 w-6" />
-        </div>
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink">Your KreativeSearch account</h1>
-        <p className="mt-1.5 text-sm text-slate-500">
+    <div className="mx-auto max-w-[400px]">
+      <div className="mb-6">
+        <BrandMark className="h-6 w-6 text-ink" />
+        <h1 className="mt-4 text-2xl font-semibold tracking-tightest text-ink">Account</h1>
+        <p className="mt-1 text-sm text-muted">
           Log in or create an account to sync settings, manage API keys, and review OAuth access.
         </p>
       </div>
 
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
-        <div className="mb-5 grid grid-cols-2 rounded-xl border border-line bg-card p-1">
+      <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2 }} className="card p-6">
+        <div className="mb-5 grid grid-cols-2 border-b border-line">
           {(["login", "signup"] as const).map((item) => (
             <button
               key={item}
@@ -122,18 +110,18 @@ function AuthCard() {
                 setMode(item);
                 setError(null);
               }}
-              className={`relative rounded-lg py-2 text-sm font-semibold transition ${
-                mode === item ? "text-accent" : "text-slate-500 hover:text-ink"
+              className={`relative pb-2.5 text-[13px] font-medium transition-colors ${
+                mode === item ? "text-ink" : "text-muted hover:text-ink"
               }`}
             >
               {mode === item && (
                 <motion.span
                   layoutId="account-auth-tab"
-                  className="absolute inset-0 rounded-lg border border-indigo-100 bg-white shadow-sm"
-                  transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                  className="absolute inset-x-0 -bottom-px h-px bg-ink"
+                  transition={{ type: "spring", stiffness: 520, damping: 40 }}
                 />
               )}
-              <span className="relative">{item === "login" ? "Log In" : "Sign Up"}</span>
+              {item === "login" ? "Log In" : "Sign Up"}
             </button>
           ))}
         </div>
@@ -203,23 +191,18 @@ function AuthCard() {
           )}
 
           {error && (
-            <motion.p
-              initial={{ opacity: 0, y: -4 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-600"
-              role="alert"
-            >
+            <p className="text-[13px] text-red-600" role="alert">
               {error}
-            </motion.p>
+            </p>
           )}
 
           <button type="submit" disabled={busy} className="btn-primary w-full">
-            {busy && <Loader2 className="h-4 w-4 animate-spin" />}
+            {busy && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />}
             {mode === "login" ? "Log In" : "Create Account"}
           </button>
         </form>
 
-        <p className="mt-4 text-center text-xs text-slate-400">
+        <p className="mt-4 text-[12px] leading-relaxed text-zinc-400">
           By continuing you agree to use KreativeSearch responsibly. Emails are verified automatically on signup.
         </p>
       </motion.div>
@@ -227,35 +210,13 @@ function AuthCard() {
   );
 }
 
-function StatCard({
-  icon,
-  label,
-  value,
-  hint,
-  index,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  hint: string;
-  index: number;
-}) {
+function Metric({ label, value, hint }: { label: string; value: string; hint: string }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.05, duration: 0.3 }}
-      className="stat-card"
-    >
-      <div className="flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">{label}</span>
-        <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line bg-white text-accent">
-          {icon}
-        </span>
-      </div>
-      <div className="mt-3 text-3xl font-semibold tabular-nums tracking-tight text-ink">{value}</div>
-      <div className="mt-1 text-xs text-slate-400">{hint}</div>
-    </motion.div>
+    <div className="bg-white p-5">
+      <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{label}</div>
+      <div className="mt-2 font-mono text-[26px] font-medium leading-none tabular-nums tracking-tight text-ink">{value}</div>
+      <div className="mt-2 text-[12px] text-zinc-400">{hint}</div>
+    </div>
   );
 }
 
@@ -369,64 +330,64 @@ function Dashboard() {
   const revokedAuthorizations = (telemetry?.authorizations ?? []).filter((a) => a.revoked_at);
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mx-auto max-w-3xl space-y-8">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-ink">Account</h1>
-          <p className="mt-1.5 text-sm text-slate-500">Manage your profile, security, and connected apps.</p>
+          <h1 className="text-2xl font-semibold tracking-tightest text-ink">Account</h1>
+          <p className="mt-1 text-sm text-muted">Profile, security, and connected applications.</p>
         </div>
-        <button type="button" onClick={() => void signOut()} className="btn-secondary self-start">
-          <LogOut className="h-4 w-4" />
+        <button type="button" onClick={() => void signOut()} className="btn-secondary self-start !py-2">
+          <LogOut className="h-4 w-4" strokeWidth={1.5} />
           Log Out
         </button>
       </div>
 
-      <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="card p-6">
-        <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-accent text-2xl font-bold text-white shadow-[0_10px_30px_-10px_rgba(79,70,229,0.7)]">
-            {initial}
+      <motion.div
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.2 }}
+        className="card flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6"
+      >
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-paper font-mono text-sm font-medium text-ink">
+          {initial}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="truncate text-lg font-semibold tracking-tight text-ink">{name || "KreativeSearch user"}</h2>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" /> VERIFIED
+            </span>
           </div>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-xl font-semibold text-ink">{name || "KreativeSearch user"}</h2>
-              <span className="chip">
-                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" /> Verified
-              </span>
-            </div>
-            <p className="mt-0.5 truncate text-sm text-slate-500">{user.email}</p>
-            <p className="mt-1 text-xs text-slate-400">
-              Member since {formatDate(user.created_at)} · ID {user.id.slice(0, 8)}…
-            </p>
-          </div>
+          <p className="mt-0.5 truncate text-sm text-muted">{user.email}</p>
+          <p className="mt-1 font-mono text-[11px] text-zinc-400">
+            Member since {formatDate(user.created_at)} · ID {user.id.slice(0, 8)}…
+          </p>
         </div>
       </motion.div>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 }} className="card p-6">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <UserRound className="h-4 w-4 text-accent" /> Profile Display Name
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">This name is shared with apps you authorize through KreativeSearch.</p>
-          <div className="mt-4 flex flex-col gap-2.5 sm:flex-row">
+        <motion.section initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04, duration: 0.2 }} className="card p-5 sm:p-6">
+          <h2 className="text-sm font-medium text-ink">Profile Display Name</h2>
+          <p className="mt-0.5 text-[13px] text-muted">Shared with apps you authorize through KreativeSearch.</p>
+          <div className="mt-4 flex flex-col gap-2 sm:flex-row">
             <input
               className="input"
               value={displayName}
               onChange={(event) => setDisplayName(event.target.value)}
               placeholder="Your display name"
               maxLength={80}
+              aria-label="Display name"
             />
             <button type="button" onClick={() => void saveName()} disabled={savingName} className="btn-primary shrink-0">
-              {savingName && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingName && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />}
               Save name
             </button>
           </div>
-        </motion.div>
+        </motion.section>
 
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="card p-6">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
-            <LockKeyhole className="h-4 w-4 text-accent" /> Update Password
-          </h3>
-          <p className="mt-1 text-xs text-slate-500">Use at least 8 characters. You stay logged in after the change.</p>
+        <motion.section initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.2 }} className="card p-5 sm:p-6">
+          <h2 className="text-sm font-medium text-ink">Update Password</h2>
+          <p className="mt-0.5 text-[13px] text-muted">At least 8 characters. You stay logged in after the change.</p>
           <div className="mt-4 space-y-2.5">
             <input
               type="password"
@@ -435,6 +396,7 @@ function Dashboard() {
               onChange={(event) => setNewPassword(event.target.value)}
               placeholder="New password"
               autoComplete="new-password"
+              aria-label="New password"
             />
             <input
               type="password"
@@ -443,119 +405,92 @@ function Dashboard() {
               onChange={(event) => setConfirmPassword(event.target.value)}
               placeholder="Confirm new password"
               autoComplete="new-password"
+              aria-label="Confirm new password"
             />
-            {passwordError && <p className="text-xs font-medium text-red-600">{passwordError}</p>}
+            {passwordError && <p className="text-[13px] text-red-600">{passwordError}</p>}
             <button type="button" onClick={() => void savePassword()} disabled={savingPassword} className="btn-secondary w-full">
-              {savingPassword && <Loader2 className="h-4 w-4 animate-spin" />}
+              {savingPassword && <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />}
               Update password
             </button>
           </div>
-        </motion.div>
+        </motion.section>
       </div>
 
       <section>
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-[0.08em] text-slate-500">
-          Live account telemetry
-        </h2>
-        {loadingTelemetry && !telemetry ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[0, 1, 2, 3].map((item) => (
-              <div key={item} className="stat-card">
-                <div className="shimmer h-3 w-24 rounded-full" />
-                <div className="shimmer mt-4 h-8 w-16 rounded-lg" />
-                <div className="shimmer mt-3 h-3 w-32 rounded-full" />
+        <h2 className="mb-2 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Live account telemetry</h2>
+        <div className="card grid grid-cols-2 gap-px overflow-hidden bg-line sm:grid-cols-4">
+          {loadingTelemetry && !telemetry ? (
+            [0, 1, 2, 3].map((item) => (
+              <div key={item} className="bg-white p-5">
+                <div className="shimmer h-2.5 w-20 rounded-full" />
+                <div className="shimmer mt-3 h-6 w-12 rounded" />
+                <div className="shimmer mt-3 h-2.5 w-28 rounded-full" />
               </div>
-            ))}
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard
-              index={0}
-              icon={<Search className="h-4 w-4" />}
-              label="Total searches"
-              value={String(telemetry?.total_searches ?? 0)}
-              hint="Searches run while logged in"
-            />
-            <StatCard
-              index={1}
-              icon={<KeyRound className="h-4 w-4" />}
-              label="Total API calls"
-              value={String(telemetry?.total_api_calls ?? 0)}
-              hint="Across all of your API keys"
-            />
-            <StatCard
-              index={2}
-              icon={<Activity className="h-4 w-4" />}
-              label="Active OAuth apps"
-              value={String(telemetry?.active_oauth_apps ?? 0)}
-              hint="Apps registered in OAuth Studio"
-            />
-            <StatCard
-              index={3}
-              icon={<Link2 className="h-4 w-4" />}
-              label="Connected apps"
-              value={String(telemetry?.connected_authorizations ?? 0)}
-              hint="Active OAuth authorizations"
-            />
-          </div>
-        )}
+            ))
+          ) : (
+            <>
+              <Metric label="Total searches" value={String(telemetry?.total_searches ?? 0)} hint="Searches run while logged in" />
+              <Metric label="Total API calls" value={String(telemetry?.total_api_calls ?? 0)} hint="Across all of your keys" />
+              <Metric label="OAuth apps" value={String(telemetry?.active_oauth_apps ?? 0)} hint="Registered in OAuth Studio" />
+              <Metric label="Connected apps" value={String(telemetry?.connected_authorizations ?? 0)} hint="Active authorizations" />
+            </>
+          )}
+        </div>
       </section>
 
-      <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="card overflow-hidden">
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+      <motion.section
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.16, duration: 0.2 }}
+        className="card overflow-hidden"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4 sm:px-6">
           <div>
-            <h2 className="text-sm font-semibold text-ink">Connected OAuth authorizations</h2>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Third-party apps that currently hold a KreativeSearch access token.
-            </p>
+            <h2 className="text-sm font-medium text-ink">Connected OAuth authorizations</h2>
+            <p className="mt-0.5 text-[13px] text-muted">Third-party apps that hold a KreativeSearch access token.</p>
           </div>
-          <button type="button" onClick={() => void loadTelemetry()} className="btn-ghost !text-xs">
+          <button type="button" onClick={() => void loadTelemetry()} className="btn-ghost shrink-0 !text-[12px]">
             Refresh
           </button>
         </div>
 
         {loadingTelemetry && !telemetry ? (
-          <div className="space-y-3 p-6">
-            <div className="shimmer h-12 w-full rounded-xl" />
-            <div className="shimmer h-12 w-full rounded-xl" />
+          <div className="space-y-3 p-5 sm:p-6">
+            <div className="shimmer h-10 w-full rounded-md" />
+            <div className="shimmer h-10 w-full rounded-md" />
           </div>
         ) : activeAuthorizations.length === 0 && revokedAuthorizations.length === 0 ? (
-          <div className="p-8 text-center text-sm text-slate-500">
+          <div className="px-5 py-8 text-center text-[13px] text-muted">
             No connected apps yet. Apps you authorize through{" "}
-            <Link href="/oauth-studio" className="font-semibold text-accent hover:underline">
+            <Link href="/oauth-studio" className="font-medium text-accent hover:underline underline-offset-2">
               KreativeSearch OAuth
             </Link>{" "}
-            will appear here.
+            appear here.
           </div>
         ) : (
           <ul className="divide-y divide-line">
             {[...activeAuthorizations, ...revokedAuthorizations].map((authorization) => {
               const active = !authorization.revoked_at;
               return (
-                <li key={authorization.id} className="flex flex-col gap-3 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+                <li key={authorization.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                   <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-semibold text-ink">{authorization.app_name}</span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          active ? "bg-emerald-50 text-emerald-700" : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {active ? "Active" : "Revoked"}
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="text-sm font-medium text-ink">{authorization.app_name}</span>
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] text-muted">
+                        <span className={`h-1.5 w-1.5 rounded-full ${active ? "bg-emerald-600" : "bg-zinc-400"}`} />
+                        {active ? "ACTIVE" : "REVOKED"}
                       </span>
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-400">
-                      <code className="rounded bg-card px-1.5 py-0.5 font-mono text-[11px] text-slate-500">
-                        {authorization.client_id}
-                      </code>
-                      <span>·</span>
-                      <span>Scope: {authorization.scope}</span>
-                      <span>·</span>
-                      <span>Granted {formatDate(authorization.created_at)}</span>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 font-mono text-[11px] text-zinc-500">
+                      <span>{authorization.client_id}</span>
+                      <span className="text-zinc-300">/</span>
+                      <span>scope: {authorization.scope}</span>
+                      <span className="text-zinc-300">/</span>
+                      <span>granted {formatDate(authorization.created_at)}</span>
                       {authorization.revoked_at && (
                         <>
-                          <span>·</span>
-                          <span>Revoked {formatDate(authorization.revoked_at)}</span>
+                          <span className="text-zinc-300">/</span>
+                          <span>revoked {formatDate(authorization.revoked_at)}</span>
                         </>
                       )}
                     </div>
@@ -565,12 +500,12 @@ function Dashboard() {
                       type="button"
                       onClick={() => void revoke(authorization)}
                       disabled={revokingId === authorization.id}
-                      className="btn-danger shrink-0 self-start sm:self-center"
+                      className="btn-danger shrink-0 self-start !text-[12px] sm:self-center"
                     >
                       {revokingId === authorization.id ? (
-                        <Loader2 className="h-4 w-4 animate-spin" />
+                        <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
                       ) : (
-                        <Unlink className="h-4 w-4" />
+                        <Unlink className="h-4 w-4" strokeWidth={1.5} />
                       )}
                       Revoke Access
                     </button>
@@ -590,10 +525,10 @@ export default function AccountPage() {
 
   if (!authReady) {
     return (
-      <div className="mx-auto max-w-md space-y-4 pt-10">
-        <div className="shimmer mx-auto h-12 w-12 rounded-2xl" />
-        <div className="shimmer mx-auto h-6 w-56 rounded-full" />
-        <div className="shimmer h-72 w-full rounded-2xl" />
+      <div className="mx-auto max-w-[400px] space-y-4 pt-6">
+        <div className="shimmer h-6 w-6 rounded" />
+        <div className="shimmer h-7 w-40 rounded-md" />
+        <div className="shimmer h-72 w-full rounded-lg" />
       </div>
     );
   }
