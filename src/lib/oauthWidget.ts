@@ -1,26 +1,26 @@
 export type OAuthWidgetMode = "login" | "signup" | "both";
-export type OAuthTheme = "white" | "slate" | "indigo";
+export type OAuthTheme = "white" | "slate" | "ink";
 export type OAuthRadius = "rounded" | "pill" | "sharp";
 export type OAuthSize = "compact" | "standard" | "large";
 export type OAuthButtonKind = "login" | "signup";
 
 export const THEME_CLASSES: Record<OAuthTheme, string> = {
   white:
-    "border border-[#E2E8F0] bg-white text-[#0F172A] hover:border-[#C7D2FE] hover:bg-[#F8FAFC]",
-  slate: "border border-transparent bg-[#F1F5F9] text-[#0F172A] hover:bg-[#E2E8F0]",
-  indigo: "border border-transparent bg-[#4F46E5] text-white hover:bg-[#4338CA]",
+    "border border-[#E5E7EB] bg-white text-[#09090B] hover:border-[#D4D4D8] hover:bg-[#FAFAFA]",
+  slate: "border border-transparent bg-[#F4F4F5] text-[#09090B] hover:bg-[#E4E4E7]",
+  ink: "border border-transparent bg-[#09090B] text-white hover:bg-[#18181B]",
 };
 
 export const THEME_LABELS: Record<OAuthTheme, string> = {
-  white: "Pure White Outline",
+  white: "White Outline",
   slate: "Soft Slate",
-  indigo: "Electric Indigo",
+  ink: "Ink Solid",
 };
 
 export const RADIUS_CLASSES: Record<OAuthRadius, string> = {
-  rounded: "rounded-xl",
+  rounded: "rounded-lg",
   pill: "rounded-full",
-  sharp: "rounded-md",
+  sharp: "rounded",
 };
 
 export const RADIUS_LABELS: Record<OAuthRadius, string> = {
@@ -47,28 +47,28 @@ export const THEME_CSS: Record<
 > = {
   white: {
     background: "#FFFFFF",
-    color: "#0F172A",
-    border: "1px solid #E2E8F0",
-    hoverBackground: "#F8FAFC",
+    color: "#09090B",
+    border: "1px solid #E5E7EB",
+    hoverBackground: "#FAFAFA",
   },
   slate: {
-    background: "#F1F5F9",
-    color: "#0F172A",
+    background: "#F4F4F5",
+    color: "#09090B",
     border: "1px solid transparent",
-    hoverBackground: "#E2E8F0",
+    hoverBackground: "#E4E4E7",
   },
-  indigo: {
-    background: "#4F46E5",
+  ink: {
+    background: "#09090B",
     color: "#FFFFFF",
     border: "1px solid transparent",
-    hoverBackground: "#4338CA",
+    hoverBackground: "#18181B",
   },
 };
 
 export const RADIUS_CSS: Record<OAuthRadius, string> = {
-  rounded: "12px",
+  rounded: "8px",
   pill: "9999px",
-  sharp: "6px",
+  sharp: "4px",
 };
 
 export const SIZE_CSS: Record<OAuthSize, { height: string; padding: string; fontSize: string }> = {
@@ -139,6 +139,8 @@ function jsString(value: string): string {
   return JSON.stringify(value);
 }
 
+const MARK_PATH = '<path d="M5 3.5v17"/><path d="M5 12 18.5 3.5"/><path d="M5 12l13.5 8.5"/>';
+
 export function buildHtmlSnippet(opts: WidgetCodeOptions): string {
   const css = cssFor(opts.theme, opts.radius, opts.size);
   const kinds = kindsForMode(opts.mode);
@@ -147,11 +149,12 @@ export function buildHtmlSnippet(opts: WidgetCodeOptions): string {
     .map((kind) => {
       const label = buttonLabel(kind);
       return `  <button type="button" class="ks-btn" data-mode="${kind}" aria-label="${label}">
-    <span class="ks-mark" aria-hidden="true">K</span>
+    <svg class="ks-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true">${MARK_PATH}</svg>
     <span>${label}</span>
   </button>`;
     })
     .join("\n");
+  const hoverBorder = opts.theme === "white" ? "#D4D4D8" : "transparent";
 
   return `<!-- KreativeSearch OAuth widget -->
 <div class="ks-oauth" data-client-id="${opts.clientId}" data-redirect-uri="${opts.redirectUri}">
@@ -163,19 +166,13 @@ ${buttons}
   .ks-btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 10px;
     height: ${css.height}; padding: ${css.padding}; font-size: ${css.fontSize};
-    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-    font-weight: 600; line-height: 1; cursor: pointer;
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-weight: 500; line-height: 1; cursor: pointer;
     border-radius: ${css.radius}; background: ${css.background}; color: ${css.color};
-    border: ${css.border}; transition: background .15s ease, transform .15s ease, border-color .15s ease;
+    border: ${css.border}; transition: background .15s ease, border-color .15s ease;
   }
-  .ks-btn:hover { background: ${css.hoverBackground}; border-color: #C7D2FE; }
-  .ks-btn:active { transform: scale(0.97); }
-  .ks-mark {
-    display: inline-flex; align-items: center; justify-content: center;
-    width: 22px; height: 22px; border-radius: 7px; font-size: 12px; font-weight: 800;
-    background: ${opts.theme === "indigo" ? "#FFFFFF" : "#4F46E5"};
-    color: ${opts.theme === "indigo" ? "#4F46E5" : "#FFFFFF"};
-  }
+  .ks-btn:hover { background: ${css.hoverBackground}; border-color: ${hoverBorder}; }
+  .ks-mark { width: 15px; height: 15px; flex: none; }
 </style>
 
 <script>
@@ -212,6 +209,7 @@ export function buildReactSnippet(opts: WidgetCodeOptions): string {
   const kinds = kindsForMode(opts.mode);
   const authorizeBase = `${opts.baseUrl.replace(/\/$/, "")}/oauth/authorize`;
   const labels = kinds.map((kind) => `${kind}: ${JSON.stringify(buttonLabel(kind))}`).join(", ");
+  const hoverBorder = opts.theme === "white" ? "1px solid #D4D4D8" : "1px solid transparent";
 
   return `"use client";
 
@@ -228,9 +226,18 @@ function randomState() {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+function Mark() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="square" aria-hidden="true">
+      <path d="M5 3.5v17" />
+      <path d="M5 12 18.5 3.5" />
+      <path d="M5 12l13.5 8.5" />
+    </svg>
+  );
+}
+
 export default function KreativeSearchAuthButtons() {
   const [hovered, setHovered] = useState<string | null>(null);
-  const [pressed, setPressed] = useState<string | null>(null);
   const kinds: Array<"login" | "signup"> = [${kinds.map((k) => JSON.stringify(k)).join(", ")}];
 
   function startAuth(kind: "login" | "signup") {
@@ -254,8 +261,6 @@ export default function KreativeSearchAuthButtons() {
           onClick={() => startAuth(kind)}
           onMouseEnter={() => setHovered(kind)}
           onMouseLeave={() => setHovered(null)}
-          onMouseDown={() => setPressed(kind)}
-          onMouseUp={() => setPressed(null)}
           aria-label={LABELS[kind]}
           style={{
             display: "inline-flex",
@@ -265,34 +270,18 @@ export default function KreativeSearchAuthButtons() {
             height: ${jsString(css.height)},
             padding: ${jsString(css.padding)},
             fontSize: ${jsString(css.fontSize)},
-            fontWeight: 600,
+            fontFamily: "Inter, ui-sans-serif, system-ui, sans-serif",
+            fontWeight: 500,
             lineHeight: 1,
             cursor: "pointer",
             borderRadius: ${jsString(css.radius)},
             background: hovered === kind ? ${jsString(css.hoverBackground)} : ${jsString(css.background)},
             color: ${jsString(css.color)},
-            border: hovered === kind ? "1px solid #C7D2FE" : ${jsString(css.border)},
-            transform: pressed === kind ? "scale(0.97)" : "scale(1)",
-            transition: "background .15s ease, transform .15s ease, border-color .15s ease",
+            border: hovered === kind ? ${jsString(hoverBorder)} : ${jsString(css.border)},
+            transition: "background .15s ease, border-color .15s ease",
           }}
         >
-          <span
-            aria-hidden="true"
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: 22,
-              height: 22,
-              borderRadius: 7,
-              fontSize: 12,
-              fontWeight: 800,
-              background: ${jsString(opts.theme === "indigo" ? "#FFFFFF" : "#4F46E5")},
-              color: ${jsString(opts.theme === "indigo" ? "#4F46E5" : "#FFFFFF")},
-            }}
-          >
-            K
-          </span>
+          <Mark />
           <span>{LABELS[kind]}</span>
         </button>
       ))}
