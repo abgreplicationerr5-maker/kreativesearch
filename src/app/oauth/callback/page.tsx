@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
-import { AlertCircle, CheckCircle2, KeyRound, Loader2, Mail, ShieldCheck, UserRound } from "lucide-react";
+import { AlertCircle, KeyRound, Loader2 } from "lucide-react";
+import { BrandMark } from "@/components/Logo";
 
 const SECRET_STORAGE_PREFIX = "kreativesearch.oauth_secret.";
 const TEST_STORAGE_KEY = "kreativesearch.oauth_last_test";
@@ -219,41 +220,40 @@ function CallbackScreen() {
     }
   };
 
+  const labelClass = "text-[11px] font-medium uppercase tracking-[0.08em] text-muted";
+
   return (
-    <div className="relative flex min-h-[78vh] items-center justify-center py-4">
-      <div className="pointer-events-none absolute inset-0 hero-glow" aria-hidden="true" />
+    <div className="flex min-h-[78vh] items-center justify-center py-4">
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.3 }}
-        className="card relative w-full max-w-lg overflow-hidden shadow-pop"
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-white shadow-pop"
       >
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-white">K</span>
-            <span className="text-sm font-semibold tracking-tight text-ink">
-              Kreative<span className="text-accent">Search</span> OAuth test callback
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <BrandMark className="h-5 w-5 text-ink" />
+            <span className="text-[15px] font-semibold leading-none tracking-tightest text-ink">
+              KreativeSearch <span className="font-normal text-muted">/ OAuth callback</span>
             </span>
           </div>
-          <ShieldCheck className="h-4 w-4 text-accent" />
+          <span className="font-mono text-[11px] text-muted">Authorization Code</span>
         </div>
 
         <div className="space-y-4 px-6 py-6">
           {status === "working" && (
-            <div className="flex flex-col items-center gap-3 py-8 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-accent" />
-              <p className="text-sm font-medium text-slate-600">{message}</p>
+            <div className="flex flex-col items-center gap-2.5 py-8 text-center">
+              <Loader2 className="h-5 w-5 animate-spin text-muted" strokeWidth={1.5} />
+              <p className="text-[13px] text-muted">{message}</p>
             </div>
           )}
 
           {status === "error" && (
-            <div className="flex flex-col items-center gap-3 py-6 text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-500">
-                <AlertCircle className="h-6 w-6" />
-              </div>
-              <h1 className="text-lg font-semibold text-ink">Authorization failed</h1>
-              <p className="max-w-sm text-sm text-slate-500">{message}</p>
-              <button type="button" onClick={() => window.close()} className="btn-secondary mt-2">
+            <div className="flex flex-col items-center gap-2 py-6 text-center">
+              <AlertCircle className="h-5 w-5 text-red-600" strokeWidth={1.5} />
+              <h1 className="text-base font-semibold text-ink">Authorization failed</h1>
+              <p className="max-w-sm text-[13px] leading-relaxed text-muted">{message}</p>
+              <button type="button" onClick={() => window.close()} className="btn-secondary mt-3">
                 Close window
               </button>
             </div>
@@ -261,8 +261,8 @@ function CallbackScreen() {
 
           {status === "manual" && (
             <>
-              <div className="rounded-2xl border border-line bg-card p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Authorization code received</div>
+              <div className="rounded-lg border border-line bg-paper p-3.5">
+                <div className={labelClass}>Authorization code received</div>
                 <div className="mt-2 flex items-start gap-2">
                   <code className="min-w-0 flex-1 break-all rounded-lg border border-line bg-white px-3 py-2 font-mono text-[11px] text-ink">
                     {code}
@@ -281,7 +281,7 @@ function CallbackScreen() {
                     {copiedCode ? "Copied" : "Copy"}
                   </button>
                 </div>
-                <p className="mt-2 text-xs text-slate-500">{message}</p>
+                <p className="mt-2 text-[12px] text-muted">{message}</p>
               </div>
 
               <form onSubmit={submitManual} className="space-y-3">
@@ -324,11 +324,13 @@ function CallbackScreen() {
                     autoComplete="off"
                   />
                 </div>
-                {manualError && (
-                  <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{manualError}</p>
-                )}
+                {manualError && <p className="text-[13px] text-red-600">{manualError}</p>}
                 <button type="submit" disabled={manualBusy} className="btn-primary w-full">
-                  {manualBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+                  {manualBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                  ) : (
+                    <KeyRound className="h-4 w-4" strokeWidth={1.5} />
+                  )}
                   Exchange code for token
                 </button>
               </form>
@@ -337,35 +339,31 @@ function CallbackScreen() {
 
           {status === "done" && token && profile && (
             <>
-              <div className="flex flex-col items-center gap-2 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500">
-                  <CheckCircle2 className="h-6 w-6" />
-                </div>
-                <h1 className="text-lg font-semibold text-ink">Log In with KreativeSearch complete</h1>
-                <p className="text-sm text-slate-500">The code was exchanged and the access token works.</p>
+              <div className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                <h1 className="text-base font-semibold text-ink">Log In with KreativeSearch complete</h1>
               </div>
+              <p className="-mt-2 text-[13px] text-muted">
+                The code was exchanged and the access token works.
+              </p>
 
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl border border-line bg-card p-4">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    <UserRound className="h-3.5 w-3.5" /> Name
-                  </div>
-                  <div className="mt-1 truncate text-sm font-semibold text-ink">{profile.name}</div>
+              <dl className="divide-y divide-line border-y border-line">
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className={labelClass}>Name</dt>
+                  <dd className="truncate text-sm font-medium text-ink">{profile.name}</dd>
                 </div>
-                <div className="rounded-2xl border border-line bg-card p-4">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
-                    <Mail className="h-3.5 w-3.5" /> Email
-                  </div>
-                  <div className="mt-1 truncate text-sm font-semibold text-ink">{profile.email}</div>
+                <div className="flex items-baseline justify-between gap-4 py-2.5">
+                  <dt className={labelClass}>Email</dt>
+                  <dd className="truncate text-sm font-medium text-ink">{profile.email}</dd>
                 </div>
-              </div>
+              </dl>
 
               <div>
-                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">userinfo response</div>
+                <div className={`mb-1.5 ${labelClass}`}>userinfo response</div>
                 <pre className="code-block max-h-48 overflow-auto">{JSON.stringify(profile, null, 2)}</pre>
               </div>
               <div>
-                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">token response</div>
+                <div className={`mb-1.5 ${labelClass}`}>token response</div>
                 <pre className="code-block max-h-56 overflow-auto">
                   {JSON.stringify(
                     {

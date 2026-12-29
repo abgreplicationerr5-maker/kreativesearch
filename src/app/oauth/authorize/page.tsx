@@ -3,7 +3,8 @@
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { AlertCircle, CheckCircle2, ChevronLeft, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { AlertCircle, ChevronLeft, Loader2, Lock, ShieldCheck } from "lucide-react";
+import { BrandMark } from "@/components/Logo";
 import { getBrowserSupabase, hasBrowserSupabase } from "@/lib/supabase/browser";
 
 type Mode = "login" | "signup";
@@ -15,18 +16,6 @@ interface ClientInfo {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-function KMark({ size = "md" }: { size?: "sm" | "md" }) {
-  return (
-    <span
-      className={`flex items-center justify-center bg-accent font-extrabold text-white shadow-[0_6px_18px_-6px_rgba(79,70,229,0.7)] ${
-        size === "md" ? "h-9 w-9 rounded-xl text-lg" : "h-7 w-7 rounded-lg text-sm"
-      }`}
-    >
-      K
-    </span>
-  );
-}
 
 function AuthorizeScreen() {
   const router = useRouter();
@@ -214,8 +203,8 @@ function AuthorizeScreen() {
   if (validating) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="card flex items-center gap-3 px-6 py-5 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin text-accent" />
+        <div className="flex items-center gap-2.5 text-[13px] text-muted">
+          <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
           Checking the authorization request…
         </div>
       </div>
@@ -225,14 +214,17 @@ function AuthorizeScreen() {
   if (requestError || !clientInfo) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="card w-full max-w-md p-8 text-center shadow-pop">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-500">
-            <AlertCircle className="h-6 w-6" />
-          </div>
-          <h1 className="mt-4 text-lg font-semibold text-ink">Authorization request error</h1>
-          <p className="mt-2 text-sm text-slate-500">{requestError}</p>
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22 }}
+          className="w-full max-w-[400px] rounded-xl border border-line bg-white p-8 text-center"
+        >
+          <AlertCircle className="mx-auto h-5 w-5 text-red-600" strokeWidth={1.5} />
+          <h1 className="mt-3 text-base font-semibold text-ink">Authorization request error</h1>
+          <p className="mt-1.5 text-[13px] leading-relaxed text-muted">{requestError}</p>
           <button type="button" onClick={() => router.push("/")} className="btn-secondary mt-6">
-            <ChevronLeft className="h-4 w-4" /> Back to KreativeSearch
+            <ChevronLeft className="h-4 w-4" strokeWidth={1.5} /> Back to KreativeSearch
           </button>
         </motion.div>
       </div>
@@ -250,40 +242,35 @@ function AuthorizeScreen() {
   })();
 
   return (
-    <div className="relative flex min-h-[78vh] items-center justify-center py-4">
-      <div className="pointer-events-none absolute inset-0 hero-glow" aria-hidden="true" />
+    <div className="flex min-h-[78vh] items-center justify-center py-4">
       <motion.div
-        initial={{ opacity: 0, y: 18, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-        className="card relative w-full max-w-md overflow-hidden shadow-pop"
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-[420px] overflow-hidden rounded-xl border border-line bg-white shadow-pop"
       >
-        <div className="border-b border-line px-6 py-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <KMark />
-              <span className="text-base font-semibold tracking-tight text-ink">
-                Kreative<span className="text-accent">Search</span>
-              </span>
-            </div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400">
-              <Lock className="h-3 w-3" /> OAuth 2.0
-            </span>
+        <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <BrandMark className="h-5 w-5 text-ink" />
+            <span className="text-[15px] font-semibold leading-none tracking-tightest text-ink">KreativeSearch</span>
           </div>
+          <span className="inline-flex items-center gap-1 font-mono text-[11px] text-muted">
+            <Lock className="h-3 w-3" strokeWidth={1.5} /> OAuth 2.0
+          </span>
         </div>
 
-        <div className="px-6 pb-6 pt-6">
+        <div className="px-6 pb-6 pt-5">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-line bg-card text-lg font-bold text-accent">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-line bg-paper font-mono text-sm font-medium text-ink">
               {appInitial}
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-semibold leading-tight text-ink">{clientInfo.app_name}</h1>
-              <p className="mt-0.5 text-xs text-slate-500">wants to access your KreativeSearch account</p>
+              <h1 className="truncate text-base font-semibold leading-tight text-ink">{clientInfo.app_name}</h1>
+              <p className="mt-0.5 text-[13px] text-muted">wants to access your KreativeSearch account</p>
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-2 rounded-xl border border-line bg-card p-1">
+          <div className="mt-5 grid grid-cols-2 border-b border-line">
             {(["login", "signup"] as const).map((item) => (
               <button
                 key={item}
@@ -293,32 +280,30 @@ function AuthorizeScreen() {
                   setError(null);
                   setShowFormForExisting(false);
                 }}
-                className={`relative rounded-lg py-2 text-sm font-semibold transition ${
-                  mode === item ? "text-accent" : "text-slate-500 hover:text-ink"
+                className={`relative pb-2.5 text-[13px] font-medium transition-colors ${
+                  mode === item ? "text-ink" : "text-muted hover:text-ink"
                 }`}
               >
+                {item === "login" ? "Log In" : "Sign Up"}
                 {mode === item && (
                   <motion.span
                     layoutId="oauth-authorize-tab"
-                    className="absolute inset-0 rounded-lg border border-indigo-100 bg-white shadow-sm"
-                    transition={{ type: "spring", stiffness: 450, damping: 34 }}
+                    className="absolute inset-x-0 -bottom-px h-px bg-ink"
+                    transition={{ type: "spring", stiffness: 520, damping: 40 }}
                   />
                 )}
-                <span className="relative">{item === "login" ? "Log In" : "Sign Up"}</span>
               </button>
             ))}
           </div>
 
-          <p className="mt-4 text-center text-sm text-slate-500">
+          <p className="mt-4 text-[13px] text-muted">
             {mode === "login" ? (
               <>
-                <span className="font-semibold text-ink">Log In with KreativeSearch</span> to continue to{" "}
-                {clientInfo.app_name}.
+                <span className="font-medium text-ink">Log In with KreativeSearch</span> to continue to {clientInfo.app_name}.
               </>
             ) : (
               <>
-                <span className="font-semibold text-ink">Sign Up with KreativeSearch</span> to continue to{" "}
-                {clientInfo.app_name}.
+                <span className="font-medium text-ink">Sign Up with KreativeSearch</span> to continue to {clientInfo.app_name}.
               </>
             )}
           </p>
@@ -327,27 +312,33 @@ function AuthorizeScreen() {
             {showExisting ? (
               <motion.div
                 key="existing"
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
-                className="mt-5 space-y-3"
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16 }}
+                className="mt-4 space-y-3"
               >
-                <div className="rounded-xl border border-line bg-card p-4">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Signed in as</div>
-                  <div className="mt-1 truncate text-sm font-semibold text-ink">{existingEmail}</div>
+                <div className="rounded-lg border border-line bg-paper px-3.5 py-3">
+                  <div className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Signed in as</div>
+                  <div className="mt-0.5 truncate text-sm font-medium text-ink">{existingEmail}</div>
                 </div>
                 {error && (
-                  <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{error}</p>
+                  <p className="text-[13px] text-red-600" role="alert">
+                    {error}
+                  </p>
                 )}
                 <motion.button
                   type="button"
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.98 }}
+                  whileTap={{ scale: 0.99 }}
                   onClick={() => void continueAsExisting()}
                   disabled={busy || redirecting}
                   className="btn-primary w-full"
                 >
-                  {busy || redirecting ? <Loader2 className="h-4 w-4 animate-spin" /> : <KMark size="sm" />}
+                  {busy || redirecting ? (
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
+                  ) : (
+                    <BrandMark className="h-4 w-4 text-white" />
+                  )}
                   Continue as {existingEmail}
                 </motion.button>
                 <button
@@ -356,7 +347,7 @@ function AuthorizeScreen() {
                     setShowFormForExisting(true);
                     setError(null);
                   }}
-                  className="w-full text-center text-xs font-semibold text-accent hover:underline"
+                  className="w-full text-center text-[12px] font-medium text-accent hover:underline"
                 >
                   Not you? Log in with another account
                 </button>
@@ -364,11 +355,12 @@ function AuthorizeScreen() {
             ) : (
               <motion.form
                 key="form"
-                initial={{ opacity: 0, y: 8 }}
+                initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -8 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.16 }}
                 onSubmit={submit}
-                className="mt-5 space-y-3.5"
+                className="mt-4 space-y-3.5"
               >
                 {mode === "signup" && (
                   <div>
@@ -418,9 +410,9 @@ function AuthorizeScreen() {
 
                 {error && (
                   <motion.p
-                    initial={{ opacity: 0, y: -4 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-600"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="text-[13px] text-red-600"
                     role="alert"
                   >
                     {error}
@@ -429,17 +421,14 @@ function AuthorizeScreen() {
 
                 <motion.button
                   type="submit"
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.98 }}
+                  whileTap={{ scale: 0.99 }}
                   disabled={busy || redirecting}
                   className="btn-primary w-full"
                 >
                   {busy || redirecting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.5} />
                   ) : (
-                    <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white text-[11px] font-extrabold text-accent">
-                      K
-                    </span>
+                    <BrandMark className="h-4 w-4 text-white" />
                   )}
                   {redirecting
                     ? "Redirecting…"
@@ -455,7 +444,7 @@ function AuthorizeScreen() {
                       setShowFormForExisting(false);
                       setError(null);
                     }}
-                    className="w-full text-center text-xs font-semibold text-accent hover:underline"
+                    className="w-full text-center text-[12px] font-medium text-accent hover:underline"
                   >
                     Use {existingEmail} instead
                   </button>
@@ -464,23 +453,28 @@ function AuthorizeScreen() {
             )}
           </AnimatePresence>
 
-          <div className="mt-5 rounded-xl border border-line bg-card px-3.5 py-3 text-xs leading-relaxed text-slate-500">
+          <div className="mt-5 rounded-lg border border-line bg-paper px-3.5 py-3 text-[12px] leading-relaxed text-muted">
             <div className="flex items-start gap-2">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted" strokeWidth={1.5} />
               <span>
-                This shares your <span className="font-semibold text-ink">name</span> and{" "}
-                <span className="font-semibold text-ink">email address</span> with {clientInfo.app_name}. You will
-                return to <span className="font-semibold text-ink">{redirectHost}</span>.
+                This shares your <span className="font-medium text-ink">name</span> and{" "}
+                <span className="font-medium text-ink">email address</span> with {clientInfo.app_name}. You will
+                return to <span className="font-medium text-ink">{redirectHost}</span>.
               </span>
             </div>
           </div>
 
-          <div className="mt-4 flex items-center justify-between text-xs">
-            <button type="button" onClick={cancel} className="font-semibold text-slate-500 transition hover:text-ink">
+          <div className="mt-4 flex items-center justify-between">
+            <button
+              type="button"
+              onClick={cancel}
+              className="text-[12px] font-medium text-muted transition-colors hover:text-ink"
+            >
               Cancel
             </button>
-            <span className="inline-flex items-center gap-1 text-slate-400">
-              <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> Secure authorization code flow
+            <span className="inline-flex items-center gap-1.5 text-[11px] text-zinc-400">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              Authorization code flow
             </span>
           </div>
         </div>
