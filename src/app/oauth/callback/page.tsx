@@ -1,37 +1,25 @@
 "use client";
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
-import {
-  AlertCircle,
-  ArrowLeft,
-  CheckCircle2,
-  Copy,
-  KeyRound,
-  Loader2,
-  ShieldCheck,
-} from "lucide-react";
-import { getBrowserSupabase, hasBrowserSupabase } from "@/lib/supabase/browser";
+import { motion } from "framer-motion";
+import { AlertCircle, CheckCircle2, KeyRound, Loader2, Mail, ShieldCheck, UserRound } from "lucide-react";
 
 const SECRET_STORAGE_PREFIX = "kreativesearch.oauth_secret.";
 const TEST_STORAGE_KEY = "kreativesearch.oauth_last_test";
 
-interface StoredTestContext {
-  client_id?: string;
-  redirect_uri?: string;
-  state?: string;
-  has_secret?: boolean;
+interface TestContext {
+  client_id: string;
+  redirect_uri: string;
+  state: string;
 }
 
 interface TokenResponse {
-  access_token?: string;
-  token_type?: string;
-  expires_in?: number;
-  scope?: string;
-  error?: string;
-  error_description?: string;
+  access_token: string;
+  token_type: string;
+  expires_in: number;
+  scope: string;
+  provider?: string;
 }
 
 interface UserInfo {
@@ -41,364 +29,381 @@ interface UserInfo {
   provider: string;
 }
 
-function readTestContext(): StoredTestContext {
+type Status = "working" | "done" | "manual" | "error";
+
+async function copyText(text: string): Promise<boolean> {
   try {
-    const raw = window.sessionStorage.getItem(TEST_STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as StoredTestContext) : {};
+    await navigator.clipboard.writeText(text);
+    return true;
   } catch {
-    return {};
+    return false;
   }
 }
 
-function readSecret(clientId: string): string | null {
-  try {
-    return window.sessionStorage.getItem(`${SECRET_STORAGE_PREFIX}${clientId}`);
-  } catch {
-    return null;
-  }
-}
-
-function postResult(payload: Record<string, unknown>) {
-  try {
-    if (window.opener && !window.opener.closed) {
-      window.opener.postMessage({ type: "ks-oauth-result", ...payload }, window.location.origin);
-    }
-  } catch {
-    // opener not reachable
-  }
-}
-
-function CallbackInner() {
+function CallbackScreen() {
   const searchParams = useSearchParams();
   const startedRef = useRef(false);
 
   const code = searchParams.get("code") ?? "";
   const state = searchParams.get("state") ?? "";
-  const oauthError = searchParams.get("error") ?? "";
+  const oauthError = searchParams.get("error");
+  const oauthErrorDescription = searchParams.get("error_description");
 
-  const [context, setContext] = useState<StoredTestContext>({});
-  const [secretInput, setSecretInput] = useState("");
-  const [stage, setStage] = useState<"idle" | "exchanging" | "userinfo" | "done" | "error">("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<Status>("working");
+  const [message, setMessage] = useState("Checking the authorization response…");
   const [token, setToken] = useState<TokenResponse | null>(null);
-  const [userInfo, setUserInfo] = useState<UserInfo | null>(null);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [profile, setProfile] = useState<UserInfo | null>(null);
+  const [manualClientId, setManualClientId] = useState("");
+  const [manualSecret, setManualSecret] = useState("");
+  const [manualRedirect, setManualRedirect] = useState("");
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [copiedToken, setCopiedToken] = useState(false);
+  const [hasOpener, setHasOpener] = useState(false);
 
-  const copy = async (value: string, key: string) => {
+  const notifyOpener = useCallback((payload: Record<string, unknown>) => {
     try {
-      await navigator.clipboard.writeText(value);
-      setCopied(key);
-      window.setTimeout(() => setCopied((current) => (current === key ? null : current)), 1500);
+      if (window.opener && !window.opener.closed) {
+        window.opener.postMessage({ type: "ks-oauth-result", ...payload }, window.location.origin);
+      }
     } catch {
-      // ignore
+      // cross-origin opener: ignore
     }
-  };
+  }, []);
 
   const exchange = useCallback(
-    async (clientSecret: string) => {
-      if (!code) {
-        setError("No authorization code was provided.");
-        setStage("error");
-        postResult({ ok: false, message: "missing code" });
-        return;
-      }
-      const clientId = context.client_id ?? "";
-      const redirectUri = context.redirect_uri ?? `${window.location.origin}/oauth/callback`;
-      if (!clientId) {
-        setError("The OAuth test context is missing. Start the test from OAuth Studio again.");
-        setStage("error");
-        postResult({ ok: false, message: "missing client context" });
-        return;
-      }
-      if (context.state && state && context.state !== state) {
-        setError("The state value does not match the original request. Start the test again.");
-        setStage("error");
-        postResult({ ok: false, message: "state mismatch" });
-        return;
+    async (input: { code: string; clientId: string; clientSecret: string; redirectUri: string }) => {
+      const tokenRes = await fetch("/api/oauth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          grant_type: "authorization_code",
+          code: input.code,
+          client_id: input.clientId,
+          client_secret: input.clientSecret,
+          redirect_uri: input.redirectUri,
+        }),
+      });
+      const tokenJson = (await tokenRes.json()) as TokenResponse & {
+        error?: string;
+        error_description?: string;
+      };
+      if (!tokenRes.ok || !tokenJson.access_token) {
+        throw new Error(tokenJson.error_description || tokenJson.error || "Token exchange failed.");
       }
 
-      setError(null);
-      setStage("exchanging");
-      try {
-        const tokenRes = await fetch("/api/oauth/token", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            grant_type: "authorization_code",
-            code,
-            client_id: clientId,
-            client_secret: clientSecret,
-            redirect_uri: redirectUri,
-          }),
-        });
-        const tokenJson = (await tokenRes.json()) as TokenResponse;
-        if (!tokenRes.ok || !tokenJson.access_token) {
-          throw new Error(tokenJson.error_description ?? tokenJson.error ?? "Token exchange failed.");
-        }
-        setToken(tokenJson);
-        setStage("userinfo");
-
-        const infoRes = await fetch("/api/oauth/userinfo", {
-          headers: { Authorization: `Bearer ${tokenJson.access_token}` },
-          cache: "no-store",
-        });
-        const infoJson = (await infoRes.json()) as UserInfo & { error?: string; error_description?: string };
-        if (!infoRes.ok || !infoJson.sub) {
-          throw new Error(infoJson.error_description ?? infoJson.error ?? "UserInfo request failed.");
-        }
-        setUserInfo({
-          sub: infoJson.sub,
-          email: infoJson.email,
-          name: infoJson.name,
-          provider: infoJson.provider,
-        });
-        setStage("done");
-        postResult({ ok: true, email: infoJson.email });
-      } catch (err) {
-        const message = err instanceof Error ? err.message : "Token exchange failed.";
-        setError(message);
-        setStage("error");
-        postResult({ ok: false, message });
+      const infoRes = await fetch("/api/oauth/userinfo", {
+        headers: { Authorization: `Bearer ${tokenJson.access_token}` },
+        cache: "no-store",
+      });
+      const infoJson = (await infoRes.json()) as UserInfo & { error_description?: string; error?: string };
+      if (!infoRes.ok || !infoJson.sub) {
+        throw new Error(infoJson.error_description || infoJson.error || "UserInfo request failed.");
       }
+
+      setToken({
+        access_token: tokenJson.access_token,
+        token_type: tokenJson.token_type,
+        expires_in: tokenJson.expires_in,
+        scope: tokenJson.scope,
+        provider: tokenJson.provider,
+      });
+      setProfile(infoJson);
     },
-    [code, context, state]
+    []
   );
+
+  useEffect(() => {
+    try {
+      setHasOpener(Boolean(window.opener && !window.opener.closed));
+    } catch {
+      setHasOpener(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
 
-    const stored = readTestContext();
-    setContext(stored);
+    (async () => {
+      if (oauthError) {
+        const text = oauthErrorDescription || `The authorization was not completed (${oauthError}).`;
+        setStatus("error");
+        setMessage(text);
+        notifyOpener({ ok: false, message: text });
+        return;
+      }
+      if (!code) {
+        const text = "No authorization code was returned.";
+        setStatus("error");
+        setMessage(text);
+        notifyOpener({ ok: false, message: text });
+        return;
+      }
 
-    if (oauthError) {
-      const message = oauthError === "access_denied" ? "The user cancelled the authorization." : `Authorization error: ${oauthError}`;
-      setError(message);
-      setStage("error");
-      postResult({ ok: false, message });
+      let context: TestContext | null = null;
+      try {
+        const raw = window.sessionStorage.getItem(TEST_STORAGE_KEY);
+        if (raw) context = JSON.parse(raw) as TestContext;
+      } catch {
+        context = null;
+      }
+
+      if (context?.state && state && context.state !== state) {
+        const text = "The state parameter does not match. The authorization response was rejected.";
+        setStatus("error");
+        setMessage(text);
+        notifyOpener({ ok: false, message: text });
+        return;
+      }
+
+      const ctxClientId = context?.client_id ?? "";
+      let secret = "";
+      try {
+        if (ctxClientId) {
+          secret = window.sessionStorage.getItem(`${SECRET_STORAGE_PREFIX}${ctxClientId}`) ?? "";
+        }
+      } catch {
+        secret = "";
+      }
+      const redirect = context?.redirect_uri ?? `${window.location.origin}/oauth/callback`;
+
+      setManualClientId(ctxClientId);
+      setManualRedirect(redirect);
+
+      if (ctxClientId && secret) {
+        setStatus("working");
+        setMessage("Exchanging the authorization code for an access token…");
+        try {
+          await exchange({ code, clientId: ctxClientId, clientSecret: secret, redirectUri: redirect });
+          setStatus("done");
+          notifyOpener({ ok: true });
+        } catch (err) {
+          const text = err instanceof Error ? err.message : "Token exchange failed.";
+          setManualError(text);
+          setStatus("manual");
+          notifyOpener({ ok: false, message: text });
+        }
+      } else {
+        setStatus("manual");
+        setMessage("Enter the client secret to finish the token exchange.");
+      }
+    })();
+  }, [code, state, oauthError, oauthErrorDescription, exchange, notifyOpener]);
+
+  const submitManual = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setManualError(null);
+    if (!manualClientId.trim() || !manualSecret.trim()) {
+      setManualError("client_id and client_secret are required.");
       return;
     }
-
-    const autoSecret = stored.client_id ? readSecret(stored.client_id) : null;
-
-    if (autoSecret && stored.client_id) {
-      void exchange(autoSecret);
-      return;
+    setManualBusy(true);
+    try {
+      await exchange({
+        code,
+        clientId: manualClientId.trim(),
+        clientSecret: manualSecret.trim(),
+        redirectUri: manualRedirect.trim(),
+      });
+      setStatus("done");
+      setManualSecret("");
+      notifyOpener({ ok: true });
+    } catch (err) {
+      const text = err instanceof Error ? err.message : "Token exchange failed.";
+      setManualError(text);
+      notifyOpener({ ok: false, message: text });
+    } finally {
+      setManualBusy(false);
     }
-
-    // If the user is already logged in, we can read the secret from sessionStorage only.
-    // Otherwise show the manual secret entry form.
-    if (hasBrowserSupabase()) {
-      getBrowserSupabase()
-        .auth.getSession()
-        .then(({ data }) => {
-          const clientId = stored.client_id;
-          if (!clientId) return;
-          const secret = readSecret(clientId);
-          if (secret) void exchange(secret);
-        })
-        .catch(() => undefined);
-    }
-  }, [exchange, oauthError]);
-
-  const idToken = token?.access_token ?? "";
+  };
 
   return (
-    <div className="flex min-h-[78vh] items-center justify-center py-4">
+    <div className="relative flex min-h-[78vh] items-center justify-center py-4">
+      <div className="pointer-events-none absolute inset-0 hero-glow" aria-hidden="true" />
       <motion.div
-        initial={{ opacity: 0, y: 16, scale: 0.98 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-        className="card w-full max-w-lg overflow-hidden shadow-pop"
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="card relative w-full max-w-lg overflow-hidden shadow-pop"
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-sm font-extrabold text-white">K</span>
-            <span className="text-sm font-semibold text-ink">OAuth Callback</span>
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent text-base font-extrabold text-white">K</span>
+            <span className="text-sm font-semibold tracking-tight text-ink">
+              Kreative<span className="text-accent">Search</span> OAuth test callback
+            </span>
           </div>
-          <span className="chip">
-            <ShieldCheck className="h-3.5 w-3.5 text-accent" /> Authorization Code
-          </span>
+          <ShieldCheck className="h-4 w-4 text-accent" />
         </div>
 
         <div className="space-y-4 px-6 py-6">
-          {oauthError || (stage === "error" && error) ? (
-            <div className="rounded-2xl border border-red-200 bg-red-50 p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-red-700">
-                <AlertCircle className="h-4 w-4" /> {stage === "idle" ? "Authorization cancelled" : "OAuth test failed"}
-              </div>
-              <p className="mt-1.5 text-sm text-red-600">{error}</p>
-            </div>
-          ) : null}
-
-          {!code && !oauthError && (
-            <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
-              No authorization code in the URL. Start the flow from{" "}
-              <Link href="/oauth-studio" className="font-semibold underline">
-                OAuth Studio
-              </Link>{" "}
-              or your own app.
+          {status === "working" && (
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <Loader2 className="h-6 w-6 animate-spin text-accent" />
+              <p className="text-sm font-medium text-slate-600">{message}</p>
             </div>
           )}
 
-          {code && stage === "idle" && (
-            <form
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (!secretInput.trim()) return;
-                void exchange(secretInput.trim());
-              }}
-              className="space-y-3"
-            >
-              <div className="rounded-2xl border border-line bg-card p-4 text-xs leading-relaxed text-slate-500">
-                <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink">
-                  <KeyRound className="h-4 w-4 text-accent" /> Complete the token exchange
-                </div>
-                This page received <code className="font-mono text-slate-600">?code=…</code>.
-                {context.client_id ? (
-                  <>
-                    {" "}
-                    The client secret for <code className="font-mono text-slate-600">{context.client_id}</code> is not in
-                    this browser session (it is only kept when you register or test from OAuth Studio). Paste the{" "}
-                    <code className="font-mono text-slate-600">ks_secret_…</code> value to finish the test.
-                  </>
-                ) : (
-                  <>
-                    {" "}
-                    No test context was found in this browser tab. In your own app, send this code to{" "}
-                    <code className="font-mono text-slate-600">POST /api/oauth/token</code> from your backend.
-                  </>
-                )}
+          {status === "error" && (
+            <div className="flex flex-col items-center gap-3 py-6 text-center">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+                <AlertCircle className="h-6 w-6" />
               </div>
-
-              {context.client_id ? (
-                <>
-                  <div>
-                    <label className="label" htmlFor="cb-secret">
-                      Client secret
-                    </label>
-                    <input
-                      id="cb-secret"
-                      type="password"
-                      className="input font-mono text-xs"
-                      value={secretInput}
-                      onChange={(event) => setSecretInput(event.target.value)}
-                      placeholder="ks_secret_..."
-                      autoComplete="off"
-                    />
-                  </div>
-                  <button type="submit" disabled={!secretInput.trim()} className="btn-primary w-full">
-                    <KeyRound className="h-4 w-4" /> Exchange code for token
-                  </button>
-                </>
-              ) : (
-                <div className="flex gap-2">
-                  <button type="button" onClick={() => void copy(code, "code")} className="btn-secondary flex-1">
-                    <Copy className="h-3.5 w-3.5" /> {copied === "code" ? "Copied" : "Copy code"}
-                  </button>
-                  <Link href="/oauth-studio" className="btn-primary flex-1">
-                    Open OAuth Studio
-                  </Link>
-                </div>
-              )}
-            </form>
-          )}
-
-          <AnimatePresence>
-            {(stage === "exchanging" || stage === "userinfo") && (
-              <motion.div
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="space-y-3 rounded-2xl border border-line bg-card p-5"
-              >
-                <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-                  <Loader2 className="h-4 w-4 animate-spin text-accent" />
-                  {stage === "exchanging" ? "Exchanging code for a signed JWT…" : "Loading userinfo…"}
-                </div>
-                <div className="shimmer h-3 w-2/3 rounded-full" />
-                <div className="shimmer h-3 w-1/2 rounded-full" />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          {stage === "done" && token && userInfo && (
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="space-y-4">
-              <div className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-semibold text-emerald-800">
-                <CheckCircle2 className="h-4 w-4" /> OAuth flow complete — {userInfo.email}
-              </div>
-
-              <div className="rounded-2xl border border-line bg-card p-4">
-                <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">UserInfo</div>
-                <dl className="mt-2 space-y-1.5 text-sm">
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">sub</dt>
-                    <dd className="truncate font-mono text-xs font-semibold text-ink">{userInfo.sub}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">email</dt>
-                    <dd className="truncate font-semibold text-ink">{userInfo.email}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">name</dt>
-                    <dd className="truncate font-semibold text-ink">{userInfo.name}</dd>
-                  </div>
-                  <div className="flex justify-between gap-4">
-                    <dt className="text-slate-500">provider</dt>
-                    <dd className="font-semibold text-accent">{userInfo.provider}</dd>
-                  </div>
-                </dl>
-              </div>
-
-              <div className="rounded-2xl border border-line bg-card p-4">
-                <div className="flex items-center justify-between">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Access token (JWT)</div>
-                  <button
-                    type="button"
-                    onClick={() => void copy(idToken, "token")}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-semibold text-slate-600 hover:text-accent"
-                  >
-                    {copied === "token" ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copied === "token" ? "Copied" : "Copy"}
-                  </button>
-                </div>
-                <code className="mt-2 block max-h-24 overflow-auto break-all rounded-xl bg-white px-3 py-2 font-mono text-[11px] leading-relaxed text-slate-600">
-                  {idToken}
-                </code>
-                <div className="mt-2 text-[11px] text-slate-400">
-                  token_type: <span className="font-mono">{token.token_type ?? "Bearer"}</span> · expires_in:{" "}
-                  <span className="font-mono">{token.expires_in ?? 3600}s</span> · scope:{" "}
-                  <span className="font-mono">{token.scope ?? "openid email profile"}</span>
-                </div>
-              </div>
-
-              <div className="flex gap-2">
-                <button type="button" onClick={() => window.close()} className="btn-secondary flex-1">
-                  Close window
-                </button>
-                <Link href="/oauth-studio" className="btn-primary flex-1">
-                  Back to OAuth Studio
-                </Link>
-              </div>
-            </motion.div>
-          )}
-
-          {(stage === "error" || oauthError) && (
-            <div className="flex gap-2">
-              <button type="button" onClick={() => window.close()} className="btn-secondary flex-1">
+              <h1 className="text-lg font-semibold text-ink">Authorization failed</h1>
+              <p className="max-w-sm text-sm text-slate-500">{message}</p>
+              <button type="button" onClick={() => window.close()} className="btn-secondary mt-2">
                 Close window
               </button>
-              <Link href="/oauth-studio" className="btn-primary flex-1">
-                Back to OAuth Studio
-              </Link>
             </div>
           )}
 
-          {(!code || stage === "idle" || stage === "done") && (
-            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
-              <ArrowLeft className="h-3 w-3" />
-              Your own app should exchange the code on its backend and never expose the client secret in the browser.
-            </div>
+          {status === "manual" && (
+            <>
+              <div className="rounded-2xl border border-line bg-card p-4">
+                <div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Authorization code received</div>
+                <div className="mt-2 flex items-start gap-2">
+                  <code className="min-w-0 flex-1 break-all rounded-lg border border-line bg-white px-3 py-2 font-mono text-[11px] text-ink">
+                    {code}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const ok = await copyText(code);
+                      if (ok) {
+                        setCopiedCode(true);
+                        window.setTimeout(() => setCopiedCode(false), 1600);
+                      }
+                    }}
+                    className="btn-secondary shrink-0 !px-2.5 !py-1.5 !text-xs"
+                  >
+                    {copiedCode ? "Copied" : "Copy"}
+                  </button>
+                </div>
+                <p className="mt-2 text-xs text-slate-500">{message}</p>
+              </div>
+
+              <form onSubmit={submitManual} className="space-y-3">
+                <div>
+                  <label className="label" htmlFor="cb-client-id">
+                    client_id
+                  </label>
+                  <input
+                    id="cb-client-id"
+                    className="input font-mono text-xs"
+                    value={manualClientId}
+                    onChange={(event) => setManualClientId(event.target.value)}
+                    placeholder="ks_client_..."
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="cb-client-secret">
+                    client_secret
+                  </label>
+                  <input
+                    id="cb-client-secret"
+                    type="password"
+                    className="input font-mono text-xs"
+                    value={manualSecret}
+                    onChange={(event) => setManualSecret(event.target.value)}
+                    placeholder="ks_secret_..."
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <label className="label" htmlFor="cb-redirect">
+                    redirect_uri
+                  </label>
+                  <input
+                    id="cb-redirect"
+                    className="input font-mono text-xs"
+                    value={manualRedirect}
+                    onChange={(event) => setManualRedirect(event.target.value)}
+                    autoComplete="off"
+                  />
+                </div>
+                {manualError && (
+                  <p className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-600">{manualError}</p>
+                )}
+                <button type="submit" disabled={manualBusy} className="btn-primary w-full">
+                  {manualBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <KeyRound className="h-4 w-4" />}
+                  Exchange code for token
+                </button>
+              </form>
+            </>
+          )}
+
+          {status === "done" && token && profile && (
+            <>
+              <div className="flex flex-col items-center gap-2 text-center">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-500">
+                  <CheckCircle2 className="h-6 w-6" />
+                </div>
+                <h1 className="text-lg font-semibold text-ink">Log In with KreativeSearch complete</h1>
+                <p className="text-sm text-slate-500">The code was exchanged and the access token works.</p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl border border-line bg-card p-4">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    <UserRound className="h-3.5 w-3.5" /> Name
+                  </div>
+                  <div className="mt-1 truncate text-sm font-semibold text-ink">{profile.name}</div>
+                </div>
+                <div className="rounded-2xl border border-line bg-card p-4">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">
+                    <Mail className="h-3.5 w-3.5" /> Email
+                  </div>
+                  <div className="mt-1 truncate text-sm font-semibold text-ink">{profile.email}</div>
+                </div>
+              </div>
+
+              <div>
+                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">userinfo response</div>
+                <pre className="code-block max-h-48 overflow-auto">{JSON.stringify(profile, null, 2)}</pre>
+              </div>
+              <div>
+                <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400">token response</div>
+                <pre className="code-block max-h-56 overflow-auto">
+                  {JSON.stringify(
+                    {
+                      ...token,
+                      access_token: `${token.access_token.slice(0, 24)}…${token.access_token.slice(-12)}`,
+                    },
+                    null,
+                    2
+                  )}
+                </pre>
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const ok = await copyText(JSON.stringify({ token, profile }, null, 2));
+                    if (ok) {
+                      setCopiedToken(true);
+                      window.setTimeout(() => setCopiedToken(false), 1600);
+                    }
+                  }}
+                  className="btn-secondary w-full sm:w-auto"
+                >
+                  {copiedToken ? "Copied full response" : "Copy token + userinfo"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (hasOpener) window.close();
+                    else window.location.href = "/account";
+                  }}
+                  className="btn-primary w-full"
+                >
+                  {hasOpener ? "Close this window" : "Go to my account"}
+                </button>
+              </div>
+            </>
           )}
         </div>
       </motion.div>
@@ -409,7 +414,7 @@ function CallbackInner() {
 export default function OAuthCallbackPage() {
   return (
     <Suspense fallback={null}>
-      <CallbackInner />
+      <CallbackScreen />
     </Suspense>
   );
 }
