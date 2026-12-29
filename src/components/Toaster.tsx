@@ -4,12 +4,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react";
 import { useApp } from "./AppProvider";
 
-const TONE_STYLES = {
-  success: "border-emerald-200 bg-white text-ink",
-  error: "border-red-200 bg-white text-ink",
-  info: "border-line bg-white text-ink",
-} as const;
-
 export function Toaster() {
   const { toasts, dismissToast } = useApp();
   return (
@@ -19,25 +13,25 @@ export function Toaster() {
           <motion.div
             key={item.id}
             layout
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 8, scale: 0.96 }}
-            transition={{ type: "spring", stiffness: 420, damping: 30 }}
-            className={`pointer-events-auto flex items-start gap-2.5 rounded-xl border px-4 py-3 text-sm font-medium shadow-pop ${TONE_STYLES[item.tone]}`}
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={{ duration: 0.16 }}
+            className="pointer-events-auto flex items-start gap-2.5 rounded-lg border border-line bg-white px-3.5 py-3 text-[13px] font-medium text-ink shadow-pop"
             role="status"
           >
             {item.tone === "success" ? (
-              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-500" />
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" strokeWidth={1.75} />
             ) : item.tone === "error" ? (
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-500" />
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600" strokeWidth={1.75} />
             ) : (
-              <Info className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <Info className="mt-0.5 h-4 w-4 shrink-0 text-muted" strokeWidth={1.75} />
             )}
             <span className="flex-1 leading-snug">{item.message}</span>
             <button
               type="button"
               onClick={() => dismissToast(item.id)}
-              className="rounded-md p-0.5 text-slate-400 transition hover:bg-card hover:text-ink"
+              className="rounded p-0.5 text-zinc-400 transition-colors hover:bg-paper hover:text-ink"
               aria-label="Dismiss notification"
             >
               <X className="h-3.5 w-3.5" />

@@ -1,20 +1,32 @@
 import Link from "next/link";
 
-export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
-  const mark =
-    size === "lg" ? "h-11 w-11 rounded-2xl text-xl" : size === "sm" ? "h-7 w-7 rounded-lg text-sm" : "h-8 w-8 rounded-xl text-base";
-  const text = size === "lg" ? "text-2xl" : size === "sm" ? "text-base" : "text-lg";
+/** Minimal geometric aperture mark: a vertical stem with two rays meeting at its midpoint. */
+export function BrandMark({ className = "h-5 w-5" }: { className?: string }) {
   return (
-    <Link href="/" className="group inline-flex items-center gap-2.5" aria-label="KreativeSearch home">
-      <span
-        className={`relative flex ${mark} items-center justify-center bg-accent font-extrabold text-white shadow-[0_6px_18px_-6px_rgba(79,70,229,0.7)] transition-transform duration-200 group-hover:scale-105`}
-      >
-        K
-        <span className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-white ring-2 ring-accent" />
-      </span>
-      <span className={`${text} font-semibold tracking-tight text-ink`}>
-        Kreative<span className="text-accent">Search</span>
-      </span>
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="square"
+      strokeLinejoin="miter"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M5 3.5v17" />
+      <path d="M5 12 18.5 3.5" />
+      <path d="M5 12l13.5 8.5" />
+    </svg>
+  );
+}
+
+export function Logo({ size = "md" }: { size?: "sm" | "md" | "lg" }) {
+  const mark = size === "lg" ? "h-7 w-7" : size === "sm" ? "h-4 w-4" : "h-[18px] w-[18px]";
+  const text = size === "lg" ? "text-xl" : size === "sm" ? "text-[15px]" : "text-[17px]";
+  return (
+    <Link href="/" className="group inline-flex items-center gap-2" aria-label="KreativeSearch home">
+      <BrandMark className={`${mark} shrink-0 text-ink transition-transform duration-200 group-hover:-rotate-6`} />
+      <span className={`${text} font-semibold leading-none tracking-tightest text-ink`}>KreativeSearch</span>
     </Link>
   );
 }
