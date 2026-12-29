@@ -3,17 +3,8 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  ArrowUpRight,
-  Clock,
-  CornerDownLeft,
-  Globe2,
-  History,
-  Loader2,
-  Search,
-  Sparkles,
-  X,
-} from "lucide-react";
+import { Clock, CornerDownLeft, Globe2, Loader2, Search, X } from "lucide-react";
+import { BrandMark } from "@/components/Logo";
 import { useApp } from "@/components/AppProvider";
 import { addLocalHistory, getLocalHistory } from "@/lib/localHistory";
 import type { CacheStatus, SearchResultItem, Suggestion } from "@/lib/types";
@@ -33,60 +24,72 @@ const SAMPLE_QUERIES = [
   "global markets outlook",
 ];
 
-const TELEMETRY_STYLES: Record<CacheStatus, { className: string; dot: string }> = {
-  HIT: {
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
-    dot: "bg-emerald-500",
-  },
-  "DB-INDEX": {
-    className: "border-indigo-200 bg-accent-soft text-accent",
-    dot: "bg-accent",
-  },
-  "LIVE-EXA": {
-    className: "border-slate-200 bg-card text-slate-600",
-    dot: "bg-slate-400",
-  },
+const DOT_STYLES: Record<CacheStatus, string> = {
+  HIT: "bg-emerald-500",
+  "DB-INDEX": "bg-accent",
+  "LIVE-EXA": "bg-amber-500",
 };
 
-function telemetryLabel(status: CacheStatus): string {
-  if (status === "HIT") return "Cache Hit";
-  if (status === "DB-INDEX") return "DB Index";
-  return "Live Web";
-}
-
-function TelemetryBadge({ status, latency }: { status: CacheStatus; latency: number }) {
-  const style = TELEMETRY_STYLES[status];
+function TelemetryTag({ status, latency }: { status: CacheStatus; latency: number }) {
   return (
-    <motion.div
-      key={`${status}-${latency}`}
-      initial={{ opacity: 0, scale: 0.92 }}
-      animate={{ opacity: 1, scale: 1 }}
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold ${style.className}`}
+    <span
+      className="inline-flex items-center gap-1.5 whitespace-nowrap font-mono text-[11px] tabular-nums text-muted"
       title="Cache status and total request latency"
     >
-      <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
-      <span>{status === "LIVE-EXA" ? "🌐" : "⚡"}</span>
-      <span className="tabular-nums">{latency}ms</span>
-      <span className="opacity-40">·</span>
-      <span>{telemetryLabel(status)}</span>
-    </motion.div>
+      <span className={`h-1.5 w-1.5 rounded-full ${DOT_STYLES[status]}`} />
+      <span className="font-medium text-ink">{status}</span>
+      <span className="text-zinc-300">·</span>
+      <span>{latency}ms</span>
+    </span>
   );
+}
+
+function Favicon({ domain }: { domain: string }) {
+  const [failed, setFailed] = useState(false);
+  const letter = (domain || "?").charAt(0).toUpperCase();
+  if (!domain || failed) {
+    return (
+      <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-sm bg-paper font-mono text-[9px] font-semibold uppercase text-zinc-500">
+        {letter}
+      </span>
+    );
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`}
+      alt=""
+      width={16}
+      height={16}
+      loading="lazy"
+      className="h-4 w-4 shrink-0 rounded-sm"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+function cleanUrl(rawUrl: string, fallbackDomain: string): { host: string; path: string } {
+  try {
+    const parsed = new URL(rawUrl);
+    const host = parsed.hostname.replace(/^www\./, "");
+    const path = `${parsed.pathname}${parsed.search}`.replace(/^\/$/, "").replace(/\/$/, "");
+    return { host, path };
+  } catch {
+    return { host: fallbackDomain, path: "" };
+  }
 }
 
 function ResultSkeleton() {
   return (
-    <div className="card p-5">
-      <div className="flex items-center gap-2.5">
-        <div className="shimmer h-8 w-8 rounded-lg" />
-        <div className="space-y-1.5">
-          <div className="shimmer h-3 w-28 rounded-full" />
-          <div className="shimmer h-2.5 w-44 rounded-full" />
-        </div>
+    <div className="py-5">
+      <div className="flex items-center gap-2">
+        <div className="shimmer h-4 w-4 rounded-sm" />
+        <div className="shimmer h-3 w-48 rounded" />
       </div>
-      <div className="mt-4 space-y-2">
-        <div className="shimmer h-4 w-3/4 rounded-full" />
-        <div className="shimmer h-3 w-full rounded-full" />
-        <div className="shimmer h-3 w-5/6 rounded-full" />
+      <div className="shimmer mt-3 h-5 w-2/3 rounded" />
+      <div className="mt-3 space-y-2">
+        <div className="shimmer h-3 w-full rounded" />
+        <div className="shimmer h-3 w-5/6 rounded" />
       </div>
     </div>
   );
@@ -112,6 +115,11 @@ function SearchPageInner() {
   const inputRef = useRef<HTMLInputElement>(null);
   const requestIdRef = useRef(0);
   const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const closeSuggestions = useCallback(() => {
+    setFocused(false);
+    inputRef.current?.blur();
+  }, []);
 
   const runSearchQuery = useCallback(
     async (rawQuery: string) => {
@@ -231,11 +239,11 @@ function SearchPageInner() {
   const chooseSuggestion = (suggestion: Suggestion) => {
     if (suggestion.type === "page" && suggestion.url) {
       window.open(suggestion.url, settings.open_in_new_tab ? "_blank" : "_self", "noopener,noreferrer");
-      setFocused(false);
+      closeSuggestions();
       return;
     }
     setQuery(suggestion.text);
-    setFocused(false);
+    closeSuggestions();
     void runSearchQuery(suggestion.text);
   };
 
@@ -251,7 +259,7 @@ function SearchPageInner() {
       return;
     }
     if (event.key === "Escape") {
-      setFocused(false);
+      closeSuggestions();
       return;
     }
     if (event.key === "Enter") {
@@ -259,7 +267,7 @@ function SearchPageInner() {
       if (suggestIndex >= 0 && suggestions[suggestIndex]) {
         chooseSuggestion(suggestions[suggestIndex]);
       } else {
-        setFocused(false);
+        closeSuggestions();
         void runSearchQuery(query);
       }
     }
@@ -267,34 +275,30 @@ function SearchPageInner() {
 
   const showSuggestions = focused && suggestions.length > 0;
   const visibleResults = results.slice(0, settings.results_per_page);
+  const cacheLine = `${settings.safe_search ? "safe on" : "safe off"} · region ${settings.region} · ${settings.results_per_page} / page · ${
+    settings.cache_preference === "cache_first" ? "cache-first" : "bypass cache"
+  }`;
 
   return (
     <div className="relative">
-      <div className="pointer-events-none absolute inset-x-0 -top-8 h-72 hero-glow" aria-hidden="true" />
-
-      <section className={`relative text-center transition-all ${hasSearched ? "pt-2" : "pt-10 sm:pt-16"}`}>
-        <div className="mx-auto inline-flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-accent text-2xl font-extrabold text-white shadow-[0_10px_30px_-10px_rgba(79,70,229,0.75)] sm:h-14 sm:w-14 sm:text-3xl">
-            K
-          </span>
-          <h1 className="text-4xl font-semibold tracking-tight text-ink sm:text-5xl">
-            Kreative<span className="text-accent">Search</span>
-          </h1>
-        </div>
+      <section className={`relative text-center transition-all ${hasSearched ? "pt-0" : "pt-10 sm:pt-16"}`}>
         {!hasSearched && (
-          <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-slate-500">
-            Cache-first web search. Answers in milliseconds from our edge cache, with a live web fallback
-            whenever you need fresh results.
-          </p>
+          <div className="mb-8 flex flex-col items-center gap-2.5">
+            <div className="flex items-center gap-2">
+              <BrandMark className="h-5 w-5 text-ink" />
+              <span className="text-[15px] font-semibold tracking-tightest text-ink">KreativeSearch</span>
+            </div>
+            <p className="text-sm text-muted">Search the web. Cached answers return in milliseconds.</p>
+          </div>
         )}
 
-        <div className="relative mx-auto mt-7 max-w-2xl" ref={dropdownRef}>
+        <div className="relative mx-auto max-w-2xl" ref={dropdownRef}>
           <div
-            className={`relative flex items-center gap-2 rounded-2xl border bg-white p-2 pl-4 shadow-card transition-all ${
-              focused ? "border-accent ring-4 ring-accent/10" : "border-line hover:border-slate-300"
+            className={`relative flex items-center gap-2 rounded-xl border bg-white p-1.5 pl-3.5 transition-all ${
+              focused ? "border-ink ring-2 ring-ink/10" : "border-line hover:border-zinc-300"
             }`}
           >
-            <Search className="h-5 w-5 shrink-0 text-slate-400" />
+            <Search className="h-4 w-4 shrink-0 text-zinc-400" strokeWidth={1.75} />
             <input
               ref={inputRef}
               value={query}
@@ -302,7 +306,7 @@ function SearchPageInner() {
               onFocus={() => setFocused(true)}
               onKeyDown={onInputKeyDown}
               placeholder="Search the web..."
-              className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-ink outline-none placeholder:text-slate-400"
+              className="min-w-0 flex-1 bg-transparent py-2 text-[15px] text-ink outline-none placeholder:text-zinc-400"
               aria-label="Search query"
               autoComplete="off"
               spellCheck={false}
@@ -314,24 +318,27 @@ function SearchPageInner() {
                   setQuery("");
                   inputRef.current?.focus();
                 }}
-                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-card hover:text-ink"
+                className="rounded-md p-1.5 text-zinc-400 transition-colors hover:bg-paper hover:text-ink"
                 aria-label="Clear search"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" strokeWidth={1.75} />
               </button>
             )}
-            <kbd className="hidden items-center gap-1 rounded-lg border border-line bg-card px-2 py-1 font-mono text-[11px] font-semibold text-slate-500 sm:inline-flex">
+            <kbd className="hidden items-center rounded-md border border-line bg-paper px-1.5 py-0.5 font-mono text-[11px] font-medium text-muted sm:inline-flex">
               /
             </kbd>
             <motion.button
               type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.97 }}
+              whileTap={{ scale: 0.98 }}
               onClick={() => void runSearchQuery(query)}
               disabled={loading || !query.trim()}
-              className="btn-primary h-11 shrink-0 !rounded-xl !px-5"
+              className="btn-primary h-10 shrink-0 !px-4"
             >
-              {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
+              {loading ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={1.75} />
+              ) : (
+                <Search className="h-4 w-4" strokeWidth={1.75} />
+              )}
               <span className="hidden sm:inline">Search</span>
             </motion.button>
           </div>
@@ -339,11 +346,11 @@ function SearchPageInner() {
           <AnimatePresence>
             {showSuggestions && (
               <motion.div
-                initial={{ opacity: 0, y: -6, scale: 0.99 }}
-                animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -6, scale: 0.99 }}
-                transition={{ duration: 0.14 }}
-                className="absolute left-0 right-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-line bg-white p-1.5 text-left shadow-pop"
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.12 }}
+                className="absolute left-0 right-0 top-full z-30 mt-1.5 overflow-hidden rounded-lg border border-line bg-white p-1 text-left shadow-pop"
                 role="listbox"
                 aria-label="Search suggestions"
               >
@@ -355,20 +362,20 @@ function SearchPageInner() {
                     aria-selected={suggestIndex === index}
                     onMouseEnter={() => setSuggestIndex(index)}
                     onClick={() => chooseSuggestion(suggestion)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm transition ${
-                      suggestIndex === index ? "bg-accent-soft text-accent" : "text-ink hover:bg-card"
+                    className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-sm transition-colors ${
+                      suggestIndex === index ? "bg-paper text-ink" : "text-ink hover:bg-paper"
                     }`}
                   >
                     {suggestion.type === "query" ? (
-                      <Clock className="h-4 w-4 shrink-0 text-slate-400" />
+                      <Clock className="h-4 w-4 shrink-0 text-zinc-400" strokeWidth={1.5} />
                     ) : (
-                      <Globe2 className="h-4 w-4 shrink-0 text-slate-400" />
+                      <Globe2 className="h-4 w-4 shrink-0 text-zinc-400" strokeWidth={1.5} />
                     )}
                     <span className="min-w-0 flex-1 truncate">{suggestion.text}</span>
                     {suggestion.type === "page" && suggestion.domain && (
-                      <span className="hidden shrink-0 text-xs text-slate-400 sm:inline">{suggestion.domain}</span>
+                      <span className="hidden shrink-0 font-mono text-[11px] text-zinc-400 sm:inline">{suggestion.domain}</span>
                     )}
-                    {suggestIndex === index && <CornerDownLeft className="h-3.5 w-3.5 shrink-0" />}
+                    {suggestIndex === index && <CornerDownLeft className="h-3.5 w-3.5 shrink-0 text-zinc-400" strokeWidth={1.5} />}
                   </button>
                 ))}
               </motion.div>
@@ -376,27 +383,11 @@ function SearchPageInner() {
           </AnimatePresence>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs text-slate-400">
-          <span className="chip">
-            <Sparkles className="h-3.5 w-3.5 text-accent" />
-            {settings.cache_preference === "cache_first" ? "Cache-first" : "Bypass cache"}
-          </span>
-          <span className="chip">SafeSearch {settings.safe_search ? "on" : "off"}</span>
-          <span className="chip">Region: {settings.region.toUpperCase()}</span>
-          <span className="chip">{settings.results_per_page} results / page</span>
-        </div>
-      </section>
-
-      {!hasSearched && !loading && (
-        <section className="mx-auto mt-10 max-w-2xl space-y-6">
-          {history.length > 0 && (
-            <div className="card-soft p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.08em] text-slate-500">
-                  <History className="h-3.5 w-3.5" /> Recent searches
-                </h2>
-              </div>
-              <div className="flex flex-wrap gap-2">
+        {!hasSearched && (
+          <div className="mx-auto mt-6 max-w-2xl space-y-4">
+            {history.length > 0 && (
+              <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-1.5 text-[13px]">
+                <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">Recent</span>
                 {history.slice(0, 8).map((item) => (
                   <button
                     key={item}
@@ -405,46 +396,44 @@ function SearchPageInner() {
                       setQuery(item);
                       void runSearchQuery(item);
                     }}
-                    className="rounded-full border border-line bg-white px-3.5 py-1.5 text-sm text-slate-600 transition hover:border-indigo-200 hover:text-accent"
+                    className="text-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
                   >
                     {item}
                   </button>
                 ))}
               </div>
-            </div>
-          )}
+            )}
 
-          <div className="text-center">
-            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.08em] text-slate-400">Try searching for</p>
-            <div className="flex flex-wrap justify-center gap-2">
+            <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-2 text-[13px]">
+              <span className="text-[11px] font-medium uppercase tracking-[0.08em] text-zinc-400">Try</span>
               {SAMPLE_QUERIES.map((sample) => (
-                <motion.button
+                <button
                   key={sample}
                   type="button"
-                  whileHover={{ y: -1 }}
-                  whileTap={{ scale: 0.97 }}
                   onClick={() => {
                     setQuery(sample);
                     void runSearchQuery(sample);
                   }}
-                  className="rounded-full border border-line bg-white px-4 py-2 text-sm text-slate-600 shadow-sm transition hover:border-indigo-200 hover:text-accent"
+                  className="text-muted underline-offset-4 transition-colors hover:text-ink hover:underline"
                 >
                   {sample}
-                </motion.button>
+                </button>
               ))}
             </div>
           </div>
-        </section>
-      )}
+        )}
+      </section>
 
       {(loading || hasSearched) && (
-        <section className="mx-auto mt-10 max-w-3xl">
+        <section className="mx-auto mt-8 max-w-3xl">
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-3 font-mono text-[11px] text-zinc-400">
+            <span className="truncate">{cacheLine}</span>
+            {!loading && meta && <TelemetryTag status={meta.cacheStatus} latency={meta.latencyMs} />}
+            {loading && <span className="shimmer h-3 w-20 rounded" />}
+          </div>
+
           {loading && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div className="shimmer h-7 w-40 rounded-full" />
-                <div className="shimmer h-4 w-24 rounded-full" />
-              </div>
+            <div className="divide-y divide-line">
               {[0, 1, 2, 3].map((item) => (
                 <ResultSkeleton key={item} />
               ))}
@@ -452,9 +441,13 @@ function SearchPageInner() {
           )}
 
           {!loading && error && (
-            <div className="card border-red-200 p-6 text-center">
-              <p className="text-sm font-semibold text-red-600">{error}</p>
-              <button type="button" onClick={() => void runSearchQuery(submittedQuery ?? query)} className="btn-secondary mt-4">
+            <div className="py-10 text-center">
+              <p className="text-sm font-medium text-red-600">{error}</p>
+              <button
+                type="button"
+                onClick={() => void runSearchQuery(submittedQuery ?? query)}
+                className="btn-secondary mt-4"
+              >
                 Try again
               </button>
             </div>
@@ -462,89 +455,59 @@ function SearchPageInner() {
 
           {!loading && !error && meta && (
             <>
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-3">
-                  <TelemetryBadge status={meta.cacheStatus} latency={meta.latencyMs} />
-                  <span className="text-xs text-slate-400">
-                    {meta.total} {meta.total === 1 ? "result" : "results"} for{" "}
-                    <span className="font-semibold text-slate-600">&ldquo;{submittedQuery}&rdquo;</span>
-                  </span>
-                </div>
-                <span className="text-xs text-slate-400">
-                  Showing {Math.min(visibleResults.length, settings.results_per_page)} of {meta.total}
+              <div className="flex flex-wrap items-baseline justify-between gap-2 pb-1 pt-5">
+                <h2 className="text-sm text-muted">
+                  {meta.total} {meta.total === 1 ? "result" : "results"} for{" "}
+                  <span className="font-medium text-ink">&ldquo;{submittedQuery}&rdquo;</span>
+                </h2>
+                <span className="font-mono text-[11px] tabular-nums text-zinc-400">
+                  {Math.min(visibleResults.length, settings.results_per_page)} / {meta.total}
                 </span>
               </div>
 
               {visibleResults.length === 0 ? (
-                <div className="card p-10 text-center">
-                  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-card">
-                    <Search className="h-5 w-5 text-slate-400" />
-                  </div>
-                  <h2 className="mt-4 text-base font-semibold text-ink">No results found</h2>
-                  <p className="mx-auto mt-1 max-w-sm text-sm text-slate-500">
-                    Try fewer or more general keywords, or check spelling. SafeSearch is{" "}
+                <div className="py-16 text-center">
+                  <h3 className="text-base font-medium text-ink">No results found</h3>
+                  <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-muted">
+                    Try fewer or more general keywords, or check the spelling. SafeSearch is{" "}
                     {settings.safe_search ? "on" : "off"} in your settings.
                   </p>
                 </div>
               ) : (
-                <div className="space-y-4">
-                  {visibleResults.map((result, index) => (
-                    <motion.article
-                      key={result.url}
-                      initial={{ opacity: 0, y: 14 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{ duration: 0.32, delay: index * 0.045, ease: [0.22, 1, 0.36, 1] }}
-                      className="card group p-5 transition-shadow hover:shadow-card-hover"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-line bg-gradient-to-br from-accent-soft to-white text-sm font-bold uppercase text-accent">
-                          {(result.domain || result.title || "?").charAt(0)}
+                <div className="divide-y divide-line">
+                  {visibleResults.map((result, index) => {
+                    const { host, path } = cleanUrl(result.url, result.domain);
+                    const target = settings.open_in_new_tab ? "_blank" : "_self";
+                    return (
+                      <motion.article
+                        key={result.url}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.25, delay: Math.min(index, 8) * 0.035, ease: [0.22, 1, 0.36, 1] }}
+                        className="group py-5"
+                      >
+                        <div className="flex items-center gap-2 font-mono text-[11px] leading-4 text-muted">
+                          <Favicon domain={host} />
+                          <span className="truncate text-zinc-600">
+                            {host}
+                            {path && <span className="text-zinc-400"> › {path}</span>}
+                          </span>
+                          {result.published_date && (
+                            <>
+                              <span className="text-zinc-300">·</span>
+                              <span className="shrink-0 text-zinc-400">{formatDate(result.published_date)}</span>
+                            </>
+                          )}
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <a
-                            href={result.url}
-                            target={settings.open_in_new_tab ? "_blank" : "_self"}
-                            rel="noopener noreferrer"
-                            className="block"
-                          >
-                            <h2 className="line-clamp-2 text-[17px] font-semibold leading-snug text-ink transition-colors group-hover:text-accent">
-                              {result.title}
-                            </h2>
-                          </a>
-                          <div className="mt-1 flex items-center gap-2 text-xs text-slate-400">
-                            <span className="truncate font-medium text-slate-500">{result.domain}</span>
-                            {result.published_date && (
-                              <>
-                                <span className="opacity-50">·</span>
-                                <span className="shrink-0">{formatDate(result.published_date)}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                        <a
-                          href={result.url}
-                          target={settings.open_in_new_tab ? "_blank" : "_self"}
-                          rel="noopener noreferrer"
-                          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-line bg-white text-slate-400 transition group-hover:border-indigo-200 group-hover:text-accent"
-                          aria-label={`Open ${result.title}`}
-                        >
-                          <ArrowUpRight className="h-4 w-4" />
+                        <a href={result.url} target={target} rel="noopener noreferrer" className="mt-1.5 block">
+                          <h3 className="line-clamp-2 text-[17px] font-medium leading-snug tracking-tightest text-ink transition-colors group-hover:text-accent">
+                            {result.title}
+                          </h3>
                         </a>
-                      </div>
-                      <p className="mt-3 line-clamp-3 text-sm leading-relaxed text-slate-600">{result.snippet}</p>
-                      <div className="mt-3 flex items-center gap-2">
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                            result.source === "exa"
-                              ? "bg-slate-100 text-slate-600"
-                              : "bg-accent-soft text-accent"
-                          }`}
-                        >
-                          {result.source === "exa" ? "🌐 Live web" : "⚡ DB index"}
-                        </span>
-                      </div>
-                    </motion.article>
-                  ))}
+                        <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted">{result.snippet}</p>
+                      </motion.article>
+                    );
+                  })}
                 </div>
               )}
             </>
